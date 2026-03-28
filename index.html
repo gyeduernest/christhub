@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="ChristHub — Church Management System">
+  <title>ChristHub</title>
+
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 1 — Fonts (loads from Google, needs internet)
+  ════════════════════════════════════════════════════════ -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 2 — Paystack (online giving, needs internet)
+  ════════════════════════════════════════════════════════ -->
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 3 — ChristHub CSS
+       File: css/styles.css
+  ════════════════════════════════════════════════════════ -->
+  <link rel="stylesheet" href="css/styles.css">
+
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="auth-page active" id="loginPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1><p>Church Management &amp; Member Portal</p></div>
+    <div class="auth-title">Sign in to your account</div>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="Auth.setRole('admin',this)">Admin / Pastor</button>
+      <button class="role-tab" onclick="Auth.setRole('member',this)">Member</button>
+    </div>
+    <div class="alert-msg error" id="loginAlert"></div>
+    <div class="form-group">
+      <label for="loginEmail">Email address</label>
+      <input type="email" id="loginEmail" placeholder="pastor@mychurch.org" autocomplete="email" inputmode="email">
+      <span class="field-error" id="loginEmailErr"></span>
+    </div>
+    <div class="form-group">
+      <label for="loginPass">Password</label>
+      <div class="input-wrap">
+        <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password">
+        <button class="eye-btn" type="button" onclick="Auth.togglePassword('loginPass',this)">&#128065;</button>
+      </div>
+      <span class="field-error" id="loginPassErr"></span>
+    </div>
+    <a class="forgot-link" onclick="Auth.showAuthPage('forgotPage')">Forgot your password?</a>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doLogin()">Sign in to ChristHub</button>
+    <div class="auth-divider"><hr><span>or</span><hr></div>
+    <div class="auth-switch">Don&#39;t have an account? <a onclick="Auth.showAuthPage('signupPage')">Create one</a></div>
+    <p style="text-align:center;font-size:11px;color:var(--text-light);margin-top:1.25rem;">
+      Demo &mdash; Admin: <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="3657525b5f5876555e445f45425e435418594451">[email&#160;protected]</a> &nbsp;/&nbsp; admin123<br>Member: <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="137271767d7253707b617a60677b66713d7c6174">[email&#160;protected]</a> &nbsp;/&nbsp; member123
+    </p>
+  </div>
+</div>
+
+<!-- SIGNUP -->
+<div class="auth-page" id="signupPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1><p>Create your account</p></div>
+    <div class="auth-title">Join ChristHub</div>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="Auth.setRole('admin',this)">Admin / Pastor</button>
+      <button class="role-tab" onclick="Auth.setRole('member',this)">Member</button>
+    </div>
+    <div class="alert-msg error" id="signupAlert"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Full Name</label><input type="text" id="signupName" placeholder="Abena Mensah" autocomplete="name"><span class="field-error" id="signupNameErr"></span></div>
+      <div class="form-group"><label>Phone (optional)</label><input type="tel" id="signupPhone" placeholder="0244 000 000"></div>
+    </div>
+    <div class="form-group"><label>Email address</label><input type="email" id="signupEmail" placeholder="your@email.com" autocomplete="email" inputmode="email"><span class="field-error" id="signupEmailErr"></span></div>
+    <div class="form-group"><label>Password</label><div class="input-wrap"><input type="password" id="signupPass" placeholder="At least 6 characters" autocomplete="new-password"><button class="eye-btn" type="button" onclick="Auth.togglePassword('signupPass',this)">&#128065;</button></div><span class="field-error" id="signupPassErr"></span></div>
+    <div class="form-group"><label>Confirm Password</label><div class="input-wrap"><input type="password" id="signupConfirm" placeholder="Repeat your password" autocomplete="new-password"><button class="eye-btn" type="button" onclick="Auth.togglePassword('signupConfirm',this)">&#128065;</button></div><span class="field-error" id="signupConfirmErr"></span></div>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doSignup()">Create Account</button>
+    <div class="auth-switch" style="margin-top:1rem;">Already have an account? <a onclick="Auth.showAuthPage('loginPage')">Sign in</a></div>
+  </div>
+</div>
+
+<!-- FORGOT PASSWORD -->
+<div class="auth-page" id="forgotPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1></div>
+    <a class="back-link" onclick="Auth.showAuthPage('loginPage')">&#8592; Back to sign in</a>
+    <div class="auth-title">Reset your password</div>
+    <p style="font-size:13px;color:var(--text-mid);margin-bottom:1.25rem;line-height:1.6;">Enter your account email and we will send you a password reset link.</p>
+    <div class="alert-msg error" id="forgotAlert"></div>
+    <div class="form-group"><label>Email address</label><input type="email" id="forgotEmail" placeholder="your@email.com" autocomplete="email" inputmode="email"><span class="field-error" id="forgotEmailErr"></span></div>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doForgotPassword()">Send Reset Link</button>
+    <div class="auth-switch" style="margin-top:1rem;">Remembered it? <a onclick="Auth.showAuthPage('loginPage')">Sign in instead</a></div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="App.closeSidebar()"></div>
+
+  <aside class="sidebar" id="appSidebar">
+    <div class="sidebar-logo"><div class="cross">&#10011;</div><h1>ChristHub</h1><p id="sidebarRoleLabel">Admin Portal</p></div>
+    <nav id="adminNav" style="display:none;">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Overview</div>
+        <div class="nav-item active" onclick="App.navigateTo('dashboard',this)"><span class="icon">&#8862;</span> Dashboard</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Church Management</div>
+        <div class="nav-item" onclick="App.navigateTo('members',this)"><span class="icon">&#128101;</span> Members</div>
+        <div class="nav-item" onclick="App.navigateTo('attendance',this)"><span class="icon">&#10003;</span> Attendance</div>
+        <div class="nav-item" onclick="App.navigateTo('departments',this)"><span class="icon">&#127963;</span> Departments</div>
+        <div class="nav-item" onclick="App.navigateTo('events',this)"><span class="icon">&#128197;</span> Events</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Finance</div>
+        <div class="nav-item" onclick="App.navigateTo('finance',this)"><span class="icon">&#128176;</span> Tithes &amp; Offering</div>
+        <div class="nav-item" onclick="App.navigateTo('reports',this)"><span class="icon">&#128202;</span> Reports</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Communication</div>
+        <div class="nav-item" onclick="App.navigateTo('broadcast',this)"><span class="icon">&#9993;</span> Broadcast</div>
+      </div>
+    </nav>
+    <nav id="memberNav" style="display:none;">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">My Portal</div>
+        <div class="nav-item active" onclick="App.navigateTo('mdashboard',this)"><span class="icon">&#8862;</span> Home</div>
+        <div class="nav-item" onclick="App.navigateTo('bible',this)"><span class="icon">&#128218;</span> Bible</div>
+        <div class="nav-item" onclick="App.navigateTo('hymnal',this)"><span class="icon">&#127925;</span> Hymnal</div>
+        <div class="nav-item" onclick="App.navigateTo('creeds',this)"><span class="icon">&#10013;</span> Creeds &amp; Confessions</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Church Life</div>
+        <div class="nav-item" onclick="App.navigateTo('mevents',this)"><span class="icon">&#128197;</span> Events</div>
+        <div class="nav-item" onclick="App.navigateTo('giving',this)"><span class="icon">&#128184;</span> Give Online</div>
+        <div class="nav-item" onclick="App.navigateTo('prayer',this)"><span class="icon">&#128591;</span> Prayer Requests</div>
+        <div class="nav-item" onclick="App.navigateTo('profile',this)"><span class="icon">&#128100;</span> My Profile</div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="user-avatar" id="sidebarAvatarText">PA</div>
+        <div class="user-info"><p id="sidebarUserName">Pastor Admin</p><span id="sidebarUserEmail"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fd9c99909493bd9e958f948e8995889fd3928f9a">[email&#160;protected]</a></span></div>
+      </div>
+      <button class="btn btn-outline" style="width:100%;margin-top:10px;font-size:12px;" onclick="Auth.logout()">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="hamburger" onclick="App.toggleSidebar()"><span></span><span></span><span></span></div>
+        <h2 id="topbarTitle">Dashboard</h2>
+      </div>
+      <div class="topbar-right">
+        <div class="notif-btn">&#128276;</div>
+        <button class="badge-btn" id="topbarActionBtn" onclick="App.topbarAction()">+ Add Member</button>
+      </div>
+    </header>
+
+    <!-- ADMIN DASHBOARD -->
+    <section class="page active" id="dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="s-label">Total Members</div><div class="s-value">847</div><div class="s-sub">&#8593; 12 this month</div></div>
+        <div class="stat-card gold-card"><div class="s-label">This Month&#39;s Tithes</div><div class="s-value">GHS 18,450</div><div class="s-sub">&#8593; 8% from last month</div></div>
+        <div class="stat-card"><div class="s-label">Sunday Attendance</div><div class="s-value">612</div><div class="s-sub">72% of members</div></div>
+        <div class="stat-card"><div class="s-label">Active Departments</div><div class="s-value">14</div><div class="s-sub">3 new volunteers</div></div>
+        <div class="stat-card"><div class="s-label">Upcoming Events</div><div class="s-value">6</div><div class="s-sub">Next: Sunday Service</div></div>
+        <div class="stat-card"><div class="s-label">New Converts</div><div class="s-value">23</div><div class="s-sub">This quarter</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Recent Members <button class="card-action" onclick="App.navigateTo('members')">View all &#8594;</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Dept</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Abena Mensah</td><td>Choir</td><td>Mar 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Kofi Asante</td><td>Ushers</td><td>Feb 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Ama Owusu</td><td>Youth</td><td>Mar 2025</td><td><span class="badge visitor">Visitor</span></td></tr>
+            <tr><td>Yaw Boateng</td><td>Men&#39;s Fell.</td><td>Jan 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Efua Darko</td><td>Women&#39;s</td><td>Mar 2025</td><td><span class="badge active">Active</span></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent Offerings <button class="card-action" onclick="App.navigateTo('finance')">View all &#8594;</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Member</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Abena Mensah</td><td>Tithe</td><td>GHS 450</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Kofi Asante</td><td>Offering</td><td>GHS 80</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Ama Owusu</td><td>Building Fund</td><td>GHS 200</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Yaw Boateng</td><td>Tithe</td><td>GHS 600</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Efua Darko</td><td>Missions</td><td>GHS 150</td><td><span class="badge pending">Pending</span></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Upcoming Events</div>
+        <div class="event-list">
+          <div class="event-item"><div class="event-date"><div class="e-day">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Sunday Worship Service</h4><p>9:00 AM &mdash; Main Auditorium &middot; 600 expected</p></div><span class="badge active" style="margin-left:auto;">Today</span></div>
+          <div class="event-item"><div class="event-date"><div class="e-day">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Midweek Bible Study</h4><p>6:30 PM &mdash; Hall B</p></div></div>
+          <div class="event-item"><div class="event-date"><div class="e-day">29</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Youth Friday Fellowship</h4><p>5:00 PM &mdash; Youth Hall</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMBERS -->
+    <section class="page" id="members">
+      <div class="page-header"><h2>Members Directory</h2><div class="actions"><button class="btn btn-outline" onclick="App.showToast('Exporting CSV...')">Export CSV</button><button class="btn btn-gold" onclick="App.Members.openAddForm()">+ Add Member</button></div></div>
+      <div class="search-bar"><span class="s-icon">&#128269;</span><input type="text" placeholder="Search by name, phone or department..." oninput="App.Members.filter(this.value)"></div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Department</th><th>Joined</th><th>Status</th><th></th></tr></thead><tbody id="membersBody"></tbody></table></div></div>
+      <div id="addMemberForm" style="display:none;margin-top:1.25rem;">
+        <div class="card">
+          <div class="card-title">Add New Member</div>
+          <div class="form-row"><div class="form-group"><label>First Name</label><input type="text" id="mFirst" placeholder="Abena"></div><div class="form-group"><label>Last Name</label><input type="text" id="mLast" placeholder="Mensah"></div></div>
+          <div class="form-row"><div class="form-group"><label>Phone</label><input type="tel" id="mPhone" placeholder="0244 000 000"></div><div class="form-group"><label>Email</label><input type="email" id="mEmail" placeholder="abena@email.com"></div></div>
+          <div class="form-row">
+            <div class="form-group"><label>Department</label><select id="mDept"><option>Choir</option><option>Ushers</option><option>Youth</option><option>Men&#39;s Fellowship</option><option>Women&#39;s Fellowship</option><option>Children&#39;s Ministry</option><option>Media</option><option>Welfare</option></select></div>
+            <div class="form-group"><label>Status</label><select id="mStatus"><option>Active</option><option>Visitor</option><option>Inactive</option></select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-gold" onclick="App.Members.add()">Save Member</button><button class="btn btn-outline" onclick="document.getElementById('addMemberForm').style.display='none'">Cancel</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATTENDANCE -->
+    <section class="page" id="attendance">
+      <div class="page-header"><h2>Attendance Tracker</h2><div class="actions"><button class="btn btn-outline" onclick="App.navigateTo('attendance')">&#8635; Refresh</button><button class="btn btn-gold" onclick="Attendance.openCheckin()">&#10003; Mark Attendance</button></div></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="s-label">Last Sunday</div><div class="s-value" id="attLastSunday">612</div><div class="s-sub" id="attLastRate">72% rate</div></div>
+        <div class="stat-card"><div class="s-label">Midweek</div><div class="s-value">187</div><div class="s-sub">Wednesday</div></div>
+        <div class="stat-card"><div class="s-label">Youth Service</div><div class="s-value">94</div><div class="s-sub">Friday fellowship</div></div>
+        <div class="stat-card gold-card"><div class="s-label">Monthly Average</div><div class="s-value">68%</div><div class="s-sub">of total members</div></div>
+      </div>
+      <!-- Check-in Panel -->
+      <div id="checkinPanel" style="display:none;margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-title">
+            <span>&#10003; Live Check-in &mdash; <span id="checkinServiceName">Sunday Worship</span></span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="font-size:12px;color:var(--text-light);">Present: <strong id="checkinCount">0</strong></span>
+              <button class="btn btn-gold btn-sm" onclick="Attendance.saveCheckin()">Save Session</button>
+              <button class="btn btn-outline btn-sm" onclick="Attendance.closeCheckin()">Cancel</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">
+            <div class="search-bar" style="flex:1;margin:0;"><span class="s-icon">&#128269;</span><input type="text" id="checkinSearch" placeholder="Search member to check in..." oninput="Attendance.searchMembers(this.value)"></div>
+            <select id="checkinService" style="border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--cream);color:var(--navy);outline:none;" onchange="document.getElementById('checkinServiceName').textContent=this.options[this.selectedIndex].text">
+              <option>Sunday Worship</option><option>Midweek Study</option><option>Youth Friday</option><option>Prayer Meeting</option><option>Special Service</option>
+            </select>
+          </div>
+          <div id="checkinGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;max-height:380px;overflow-y:auto;"></div>
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;gap:12px;font-size:13px;">
+            <span style="color:var(--success);">&#9679; Present: <strong id="presentCount">0</strong></span>
+            <span style="color:var(--danger);">&#9679; Absent: <strong id="absentCount">0</strong></span>
+            <span style="color:var(--warning);">&#9679; Visitors: <strong id="visitorCountAtt">0</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Attendance Records</div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Service</th><th>Present</th><th>Absent</th><th>Visitors</th><th>Rate</th></tr></thead><tbody id="attendanceHistory">
+        <tr><td>Mar 16, 2025</td><td>Sunday Worship</td><td>612</td><td>235</td><td>18</td><td>72%</td></tr>
+        <tr><td>Mar 12, 2025</td><td>Midweek Study</td><td>187</td><td>660</td><td>5</td><td>22%</td></tr>
+        <tr><td>Mar 9, 2025</td><td>Sunday Worship</td><td>588</td><td>259</td><td>12</td><td>69%</td></tr>
+        <tr><td>Mar 7, 2025</td><td>Youth Friday</td><td>94</td><td>46</td><td>8</td><td>67%</td></tr>
+      </tbody></table></div></div>
+    </section>
+
+    <!-- DEPARTMENTS -->
+    <section class="page" id="departments">
+      <div class="page-header"><h2>Departments &amp; Groups</h2><div class="actions"><button class="btn btn-gold" onclick="App.showToast('Coming soon!')">+ New Department</button></div></div>
+      <div class="grid-3">
+        <div class="card" style="border-top:3px solid var(--gold)"><div class="card-title">Choir</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>64</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Deacon Ofori</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Thursdays 6PM</p></div>
+        <div class="card" style="border-top:3px solid var(--navy-light)"><div class="card-title">Ushers</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>42</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Sis. Adwoa</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Saturdays 4PM</p></div>
+        <div class="card" style="border-top:3px solid var(--success)"><div class="card-title">Youth Ministry</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>138</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Bro. Kwame</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Fridays 5PM</p></div>
+        <div class="card" style="border-top:3px solid var(--gold)"><div class="card-title">Women&#39;s Fellowship</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>210</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Mama Akosua</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">1st Saturday monthly</p></div>
+        <div class="card" style="border-top:3px solid var(--navy-light)"><div class="card-title">Men&#39;s Fellowship</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>185</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Elder Boateng</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">3rd Saturday monthly</p></div>
+        <div class="card" style="border-top:3px solid var(--success)"><div class="card-title">Media Team</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>28</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Bro. Nana</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Sunday setup 7AM</p></div>
+      </div>
+    </section>
+
+    <!-- EVENTS (Admin) -->
+    <section class="page" id="events">
+      <div class="page-header"><h2>Events &amp; Programs</h2><div class="actions"><button class="btn btn-gold" onclick="Events.openForm()">+ Add Event</button></div></div>
+      <!-- Add/Edit Event Form -->
+      <div id="eventFormPanel" style="display:none;margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-title" id="eventFormTitle">Add New Event</div>
+          <input type="hidden" id="eventEditId" value="">
+          <div class="form-row">
+            <div class="form-group"><label>Event Title</label><input type="text" id="evTitle" placeholder="e.g. Sunday Worship Service"></div>
+            <div class="form-group"><label>Event Type</label><select id="evType"><option>Worship Service</option><option>Bible Study</option><option>Fellowship</option><option>Conference</option><option>Prayer Meeting</option><option>Youth Event</option><option>Outreach</option><option>Other</option></select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Date</label><input type="date" id="evDate"></div>
+            <div class="form-group"><label>Time</label><input type="time" id="evTime" value="09:00"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Venue / Location</label><input type="text" id="evVenue" placeholder="Main Auditorium"></div>
+            <div class="form-group"><label>Expected Attendance</label><input type="number" id="evExpected" placeholder="0" min="0"></div>
+          </div>
+          <div class="form-group"><label>Description (optional)</label><textarea id="evDesc" rows="3" placeholder="Brief description of the event..."></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label>Status</label><select id="evStatus"><option value="active">Active</option><option value="visitor">Upcoming</option><option value="inactive">Cancelled</option></select></div>
+            <div class="form-group"><label>Notify Members?</label><select id="evNotify"><option value="yes">Yes &mdash; send SMS/email</option><option value="no">No &mdash; save quietly</option></select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-gold" onclick="Events.save()">Save Event</button>
+            <button class="btn btn-outline" onclick="Events.closeForm()">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <!-- Event Search + Filter -->
+      <div style="display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;">
+        <div class="search-bar" style="flex:1;margin:0;"><span class="s-icon">&#128269;</span><input type="text" placeholder="Search events..." oninput="Events.filter(this.value)"></div>
+        <select onchange="Events.filterStatus(this.value)" style="border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--cream);color:var(--navy);outline:none;">
+          <option value="all">All Events</option><option value="active">Active</option><option value="visitor">Upcoming</option><option value="inactive">Cancelled</option>
+        </select>
+      </div>
+      <div class="event-list" id="eventList"></div>
+    </section>
+
+    <!-- FINANCE -->
+    <section class="page" id="finance">
+      <div class="page-header"><h2>Tithes &amp; Offerings</h2><div class="actions"><button class="btn btn-gold" onclick="App.Modal.open('givingModal')">+ Record Offering</button></div></div>
+      <div class="finance-summary">
+        <div class="stat-card gold-card"><div class="s-label">Total This Month</div><div class="s-value">GHS 18,450</div><div class="s-sub">March 2025</div></div>
+        <div class="stat-card"><div class="s-label">Tithes</div><div class="s-value">GHS 12,200</div><div class="s-sub">66% of total</div></div>
+        <div class="stat-card"><div class="s-label">Offerings</div><div class="s-value">GHS 3,850</div><div class="s-sub">21% of total</div></div>
+        <div class="stat-card"><div class="s-label">Special Funds</div><div class="s-value">GHS 2,400</div><div class="s-sub">Building + Missions</div></div>
+      </div>
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="card-title">Fund Progress</div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Building Fund</span><span style="font-weight:500">GHS 1,400 / GHS 5,000</span></div><div class="progress-bar"><div class="progress-fill" style="width:28%"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Missions Fund</span><span style="font-weight:500">GHS 1,000 / GHS 2,000</span></div><div class="progress-bar"><div class="progress-fill" style="width:50%"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Welfare Fund</span><span style="font-weight:500">GHS 850 / GHS 1,500</span></div><div class="progress-bar"><div class="progress-fill" style="width:57%"></div></div></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Transaction Records <button class="card-action" onclick="App.showToast('Exporting PDF...')">Export PDF</button></div><div class="table-wrap"><table><thead><tr><th>Member</th><th>Date</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody id="financeBody"></tbody></table></div></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="reports">
+      <div class="page-header"><h2>Reports &amp; Analytics</h2><div class="actions"><button class="btn btn-gold" onclick="App.showToast('Generating report...')">Export Report</button></div></div>
+      <div class="grid-2">
+        <div class="card"><div class="card-title">Quarterly Income (GHS)</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Tithes</th><th>Offerings</th><th>Total</th></tr></thead><tbody><tr><td>January</td><td>10,200</td><td>3,100</td><td><strong>15,800</strong></td></tr><tr><td>February</td><td>11,400</td><td>3,400</td><td><strong>17,100</strong></td></tr><tr><td>March</td><td>12,200</td><td>3,850</td><td><strong>18,450</strong></td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-title">Membership Growth</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>New</th><th>Active</th><th>Total</th></tr></thead><tbody><tr><td>January</td><td>18</td><td>801</td><td>812</td></tr><tr><td>February</td><td>22</td><td>819</td><td>835</td></tr><tr><td>March</td><td>12</td><td>831</td><td>847</td></tr></tbody></table></div></div>
+      </div>
+    </section>
+
+    <!-- BROADCAST -->
+    <section class="page" id="broadcast">
+      <div class="page-header"><h2>Broadcast Message</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Send Message</div>
+          <div class="form-group"><label>Recipients</label><select><option>All Members (847)</option><option>Choir (64)</option><option>Youth Ministry (138)</option><option>Women&#39;s Fellowship (210)</option><option>Men&#39;s Fellowship (185)</option></select></div>
+          <div class="form-group"><label>Channel</label><select><option>SMS</option><option>Email</option><option>Both SMS &amp; Email</option></select></div>
+          <div class="form-group"><label>Subject</label><input type="text" placeholder="Sunday Service Reminder"></div>
+          <div class="form-group"><label>Message</label><textarea rows="5" placeholder="Dear members, we warmly invite you to join us this Sunday..."></textarea></div>
+          <button class="btn btn-gold" onclick="App.showToast('Message sent to 847 members!')">Send Broadcast</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent Broadcasts</div>
+          <div class="prayer-card"><div class="p-from">Sunday Reminder &#8594; All Members</div><div class="p-text">Join us this Sunday at 9AM...</div><div class="p-date">Mar 15, 2025 &middot; SMS + Email &middot; 847 sent</div></div>
+          <div class="prayer-card"><div class="p-from">Easter Program &#8594; All Members</div><div class="p-text">We are excited to announce our Easter celebration...</div><div class="p-date">Mar 10, 2025 &middot; Email &middot; 847 sent</div></div>
+          <div class="prayer-card"><div class="p-from">Choir Rehearsal &#8594; Choir (64)</div><div class="p-text">Reminder: Choir rehearsal this Thursday at 6PM...</div><div class="p-date">Mar 8, 2025 &middot; SMS &middot; 64 sent</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMBER DASHBOARD -->
+    <section class="page" id="mdashboard">
+      <div class="devo-card">
+        <div class="d-date">Today&#39;s Devotional &middot; March 22, 2025</div>
+        <h3>Walk in Faith, Not in Fear</h3>
+        <p>God has not given us a spirit of fear, but of power, of love, and of a sound mind. Whatever challenges you face today, remember that His strength is made perfect in your weakness. Step forward boldly in faith.</p>
+        <div class="d-ref">&mdash; 2 Timothy 1:7 | &#8220;For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.&#8221;</div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-title">My Giving Summary</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Type</th><th>Amount</th></tr></thead><tbody><tr><td>Mar 2025</td><td>Tithe</td><td>GHS 450</td></tr><tr><td>Mar 2025</td><td>Offering</td><td>GHS 80</td></tr><tr><td>Feb 2025</td><td>Tithe</td><td>GHS 450</td></tr></tbody></table></div><button class="btn btn-gold" style="margin-top:1rem;width:100%;" onclick="App.navigateTo('giving')">Give Now</button></div>
+        <div class="card"><div class="card-title">Upcoming Events</div><div class="event-list">
+          <div class="event-item" style="padding:0.75rem 0;border-bottom:1px solid var(--border);border-left:none;border-right:none;border-top:none;border-radius:0;"><div class="event-date" style="padding:5px 8px"><div class="e-day" style="font-size:15px">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4 style="font-size:13px">Sunday Service</h4><p>9:00 AM</p></div></div>
+          <div class="event-item" style="padding:0.75rem 0;border:none;border-radius:0;"><div class="event-date" style="padding:5px 8px"><div class="e-day" style="font-size:15px">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4 style="font-size:13px">Bible Study</h4><p>6:30 PM</p></div></div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- BIBLE -->
+    <section class="page" id="bible">
+      <!-- Bible Search Bar -->
+      <div style="margin-bottom:1rem;">
+        <div class="search-bar" style="margin:0;">
+          <span class="s-icon">&#128269;</span>
+          <input type="text" id="bibleSearchInput" placeholder="Search across all verses... (e.g. love, faith, salvation)" oninput="App.Bible.search(this.value)">
+          <button class="btn btn-outline btn-sm" id="bibleSearchClear" style="display:none;padding:4px 10px;font-size:11px;" onclick="App.Bible.clearSearch()">Clear</button>
+        </div>
+        <div id="bibleSearchResults" style="display:none;background:var(--white);border:1px solid var(--border);border-radius:0 0 10px 10px;max-height:300px;overflow-y:auto;margin-top:-1px;"></div>
+      </div>
+      <div class="bible-wrap">
+        <div class="bible-nav">
+          <h3>Books</h3>
+          <div class="book-group"><div class="book-group-label">Old Testament</div>
+            <div class="book-item active" onclick="App.Bible.load('Genesis',1,this)">Genesis</div>
+            <div class="book-item" onclick="App.Bible.load('Psalms',23,this)">Psalms</div>
+            <div class="book-item" onclick="App.Bible.load('Proverbs',1,this)">Proverbs</div>
+            <div class="book-item" onclick="App.Bible.load('Isaiah',40,this)">Isaiah</div>
+          </div>
+          <div class="book-group"><div class="book-group-label">New Testament</div>
+            <div class="book-item" onclick="App.Bible.load('Matthew',5,this)">Matthew</div>
+            <div class="book-item" onclick="App.Bible.load('John',3,this)">John</div>
+            <div class="book-item" onclick="App.Bible.load('Romans',8,this)">Romans</div>
+            <div class="book-item" onclick="App.Bible.load('1 Corinthians',13,this)">1 Corinthians</div>
+            <div class="book-item" onclick="App.Bible.load('Philippians',4,this)">Philippians</div>
+            <div class="book-item" onclick="App.Bible.load('Hebrews',11,this)">Hebrews</div>
+            <div class="book-item" onclick="App.Bible.load('Revelation',1,this)">Revelation</div>
+          </div>
+        </div>
+        <div class="bible-content">
+          <div class="bible-controls">
+            <select id="bibleTranslation" onchange="App.Bible.reload()"><option value="KJV">KJV</option><option value="NIV">NIV</option><option value="ESV">ESV</option><option value="NKJV">NKJV</option></select>
+            <select id="bibleChapter" onchange="App.Bible.reload()"></select>
+            <button class="btn btn-outline" style="font-size:12px;" onclick="App.Bible.toggleNotes()">+ My Notes</button>
+          </div>
+          <div class="chapter-title" id="chapterTitle">Genesis 1</div>
+          <div id="versesContainer"></div>
+          <div id="notePanel" class="note-panel" style="display:none;margin-top:1rem;">
+            <div style="font-size:11px;color:var(--gold-dark);font-weight:600;margin-bottom:6px;">My Notes</div>
+            <textarea rows="4" placeholder="Write your reflections, insights or sermon notes here..."></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <button class="btn btn-gold btn-sm" onclick="App.Bible.saveNote()">Save Note</button>
+              <button class="btn btn-outline btn-sm" onclick="App.Bible.toggleNotes()">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HYMNAL -->
+    <section class="page" id="hymnal">
+      <div class="page-header"><h2>Hymnal</h2></div>
+      <div class="tabs">
+        <button class="tab active" onclick="App.Hymnal.filter('all',this)">All Hymns</button>
+        <button class="tab" onclick="App.Hymnal.filter('worship',this)">Worship</button>
+        <button class="tab" onclick="App.Hymnal.filter('praise',this)">Praise</button>
+        <button class="tab" onclick="App.Hymnal.filter('communion',this)">Communion</button>
+        <button class="tab" onclick="App.Hymnal.filter('closing',this)">Closing</button>
+      </div>
+      <div class="search-bar"><span class="s-icon">&#128269;</span><input type="text" id="hymnSearchInput" placeholder="Search hymns by title or number..." oninput="App.Hymnal.search(this.value)"></div>
+      <div class="hymn-grid" id="hymnGrid"></div>
+    </section>
+
+    <!-- CREEDS -->
+    <section class="page" id="creeds">
+      <div class="page-header"><h2>Creeds &amp; Confessions</h2></div>
+      <div class="tabs">
+        <button class="tab active" onclick="App.Creeds.show('apostles',this)">Apostles&#39; Creed</button>
+        <button class="tab" onclick="App.Creeds.show('nicene',this)">Nicene Creed</button>
+        <button class="tab" onclick="App.Creeds.show('lords',this)">Lord&#39;s Prayer</button>
+        <button class="tab" onclick="App.Creeds.show('ten',this)">Ten Commandments</button>
+        <button class="tab" onclick="App.Creeds.show('westminster',this)">Westminster</button>
+      </div>
+      <div id="creedContent"></div>
+    </section>
+
+    <!-- MEMBER EVENTS -->
+    <section class="page" id="mevents">
+      <div class="page-header"><h2>Church Events</h2></div>
+      <div class="event-list">
+        <div class="event-item"><div class="event-date"><div class="e-day">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Sunday Worship Service</h4><p>9:00 AM &mdash; Main Auditorium</p></div><button class="btn btn-gold event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+        <div class="event-item"><div class="event-date"><div class="e-day">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Midweek Bible Study</h4><p>6:30 PM &mdash; Hall B</p></div><button class="btn btn-outline event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+        <div class="event-item"><div class="event-date"><div class="e-day">29</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Youth Friday Fellowship</h4><p>5:00 PM &mdash; Youth Hall</p></div><button class="btn btn-outline event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+      </div>
+    </section>
+
+    <!-- GIVE ONLINE -->
+    <section class="page" id="giving">
+      <div class="page-header"><h2>Give Online</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Make a Contribution</div>
+          <div class="form-group"><label>Giving Type</label><select><option>Tithe</option><option>Offering</option><option>Building Fund</option><option>Missions Fund</option><option>Welfare Fund</option><option>Special Offering</option></select></div>
+          <div class="form-group"><label>Amount (GHS)</label><input type="number" placeholder="0.00" inputmode="decimal" min="1"></div>
+          <div class="form-group"><label>Payment Method</label><select><option>MTN Mobile Money</option><option>Vodafone Cash</option><option>AirtelTigo Money</option><option>Bank Transfer</option><option>Card Payment</option></select></div>
+          <div class="form-group"><label>Phone / Account Number</label><input type="tel" placeholder="0244 000 000"></div>
+          <div class="form-group"><label>Note (optional)</label><input type="text" placeholder="e.g. March tithe"></div>
+          <button class="btn btn-gold btn-full" style="padding:12px;" onclick="App.showToast('Payment initiated! Check your phone for MoMo prompt.')">Give Now via Paystack</button>
+        </div>
+        <div class="card">
+          <div class="card-title">My Giving History <button class="card-action" onclick="GivingStatement.download()" style="background:var(--gold);color:var(--navy);border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;border:none;cursor:pointer;">&#8681; Download Statement PDF</button></div>
+          <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;">
+            <select id="stmtYear" style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;background:var(--cream);outline:none;" onchange="GivingStatement.filterYear(this.value)">
+              <option value="2025">2025</option><option value="2024">2024</option>
+            </select>
+            <select id="stmtMonth" style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;background:var(--cream);outline:none;" onchange="GivingStatement.filterYear()">
+              <option value="all">All Months</option><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>
+            </select>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody id="givingHistoryBody">
+            <tr><td>Mar 16, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Mar 16, 2025</td><td>Offering</td><td>GHS 80.00</td><td>Cash</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Feb 9, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Feb 9, 2025</td><td>Building Fund</td><td>GHS 200.00</td><td>Bank Transfer</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Jan 19, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Jan 19, 2025</td><td>Offering</td><td>GHS 50.00</td><td>Cash</td><td><span class="badge paid">Paid</span></td></tr>
+          </tbody></table></div>
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;flex-wrap:wrap;gap:8px;">
+            <span style="color:var(--text-mid)">Total shown</span>
+            <strong id="givingTotal">GHS 1,680.00</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRAYER -->
+    <section class="page" id="prayer">
+      <div class="page-header"><h2>Prayer Requests</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Submit a Prayer Request</div>
+          <div class="form-group"><label>Your Name (optional)</label><input type="text" placeholder="Anonymous or your name"></div>
+          <div class="form-group"><label>Prayer Request</label><textarea rows="4" placeholder="Share what you would like the church to pray with you about..."></textarea></div>
+          <div class="form-group"><label>Visibility</label><select><option>Share with church</option><option>Pastoral team only</option></select></div>
+          <button class="btn btn-gold" onclick="App.showToast('Prayer request submitted! The church will pray with you.')">Submit Request</button>
+        </div>
+        <div>
+          <div class="card-title" style="margin-bottom:0.75rem;">Church Prayer Wall</div>
+          <div class="prayer-card"><div class="p-from">Abena M.</div><div class="p-text">Please pray for my mother&#39;s recovery from surgery. Believing God for a miracle.</div><div class="p-date">March 18, 2025 &middot; 14 people praying</div></div>
+          <div class="prayer-card"><div class="p-from">Anonymous</div><div class="p-text">Praying for financial breakthrough and job placement this month.</div><div class="p-date">March 17, 2025 &middot; 8 people praying</div></div>
+          <div class="prayer-card"><div class="p-from">Kofi A.</div><div class="p-text">Believing God for wisdom as I start my new business this April.</div><div class="p-date">March 15, 2025 &middot; 22 people praying</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="page" id="profile">
+      <div class="page-header"><h2>My Profile</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:1.5rem;">
+            <div style="width:60px;height:60px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--gold);font-family:'Cormorant Garamond',serif;font-weight:700;flex-shrink:0;" id="profileAvatarLg">AM</div>
+            <div><p style="font-size:16px;font-weight:600;color:var(--navy);" id="profileDisplayName">Abena Mensah</p><p style="font-size:12px;color:var(--text-light);">Member since January 2024</p></div>
+          </div>
+          <div class="form-group"><label>Full Name</label><input type="text" value="Abena Mensah"></div>
+          <div class="form-row"><div class="form-group"><label>Phone</label><input type="tel" value="0244 123 456"></div><div class="form-group"><label>Email</label><input type="email" value="abena@christhub.org"></div></div>
+          <div class="form-row"><div class="form-group"><label>Department</label><select><option>Choir</option><option>Ushers</option><option>Youth</option></select></div><div class="form-group"><label>Cell Group</label><input type="text" value="North Accra Cell 4"></div></div>
+          <button class="btn btn-gold" onclick="App.showToast('Profile updated successfully!')">Save Changes</button>
+        </div>
+        <div class="card"><div class="card-title">My Stats</div>
+          <div style="display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Attendance Rate</span><strong>86%</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Total Giving (2025)</span><strong>GHS 1,630</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Department</span><strong>Choir</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Bible Reading Streak</span><strong>14 days &#128293;</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:13px;"><span style="color:var(--text-mid)">Prayer Requests</span><strong>3 submitted</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /.main -->
+
+  <nav class="bottom-nav" id="bottomNav"><div class="bottom-nav-inner" id="bottomNavInner"></div></nav>
+</div><!-- /#appShell -->
+
+<!-- RECORD OFFERING MODAL -->
+<div class="modal-overlay" id="givingModal">
+  <div class="modal">
+    <button class="modal-close" onclick="App.Modal.close('givingModal')">&#10005;</button>
+    <h3>Record Offering</h3>
+    <div class="form-group"><label>Member Name</label><input type="text" placeholder="Start typing to search..."></div>
+    <div class="form-row">
+      <div class="form-group"><label>Amount (GHS)</label><input type="number" id="offerAmount" placeholder="0.00" inputmode="decimal" min="1"></div>
+      <div class="form-group"><label>Type</label><select id="offerType"><option>Tithe</option><option>Offering</option><option>Building Fund</option><option>Missions</option><option>Welfare</option></select></div>
+    </div>
+    <div class="form-group"><label>Payment Method</label><select id="offerMethod"><option>Cash</option><option>MTN MoMo</option><option>Vodafone Cash</option><option>AirtelTigo Money</option><option>Bank Transfer</option></select></div>
+    <div style="display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap;">
+      <button class="btn btn-gold" style="flex:1;" onclick="App.Finance.recordOffering()">Record Offering</button>
+      <button class="btn btn-outline" onclick="App.Modal.close('givingModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+IN -->
+<div class="auth-page active" id="loginPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1><p>Church Management &amp; Member Portal</p></div>
+    <div class="auth-title">Sign in to your account</div>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="Auth.setRole('admin',this)">Admin / Pastor</button>
+      <button class="role-tab" onclick="Auth.setRole('member',this)">Member</button>
+    </div>
+    <div class="alert-msg error" id="loginAlert"></div>
+    <div class="form-group">
+      <label for="loginEmail">Email address</label>
+      <input type="email" id="loginEmail" placeholder="pastor@mychurch.org" autocomplete="email" inputmode="email">
+      <span class="field-error" id="loginEmailErr"></span>
+    </div>
+    <div class="form-group">
+      <label for="loginPass">Password</label>
+      <div class="input-wrap">
+        <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password">
+        <button class="eye-btn" type="button" onclick="Auth.togglePassword('loginPass',this)">&#128065;</button>
+      </div>
+      <span class="field-error" id="loginPassErr"></span>
+    </div>
+    <a class="forgot-link" onclick="Auth.showAuthPage('forgotPage')">Forgot your password?</a>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doLogin()">Sign in to ChristHub</button>
+    <div class="auth-divider"><hr><span>or</span><hr></div>
+    <div class="auth-switch">Don&#39;t have an account? <a onclick="Auth.showAuthPage('signupPage')">Create one</a></div>
+    <p style="text-align:center;font-size:11px;color:var(--text-light);margin-top:1.25rem;">
+      Demo &mdash; Admin: <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="3657525b5f5876555e445f45425e435418594451">[email&#160;protected]</a> &nbsp;/&nbsp; admin123<br>Member: <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="137271767d7253707b617a60677b66713d7c6174">[email&#160;protected]</a> &nbsp;/&nbsp; member123
+    </p>
+  </div>
+</div>
+
+<!-- SIGNUP -->
+<div class="auth-page" id="signupPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1><p>Create your account</p></div>
+    <div class="auth-title">Join ChristHub</div>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="Auth.setRole('admin',this)">Admin / Pastor</button>
+      <button class="role-tab" onclick="Auth.setRole('member',this)">Member</button>
+    </div>
+    <div class="alert-msg error" id="signupAlert"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Full Name</label><input type="text" id="signupName" placeholder="Abena Mensah" autocomplete="name"><span class="field-error" id="signupNameErr"></span></div>
+      <div class="form-group"><label>Phone (optional)</label><input type="tel" id="signupPhone" placeholder="0244 000 000"></div>
+    </div>
+    <div class="form-group"><label>Email address</label><input type="email" id="signupEmail" placeholder="your@email.com" autocomplete="email" inputmode="email"><span class="field-error" id="signupEmailErr"></span></div>
+    <div class="form-group"><label>Password</label><div class="input-wrap"><input type="password" id="signupPass" placeholder="At least 6 characters" autocomplete="new-password"><button class="eye-btn" type="button" onclick="Auth.togglePassword('signupPass',this)">&#128065;</button></div><span class="field-error" id="signupPassErr"></span></div>
+    <div class="form-group"><label>Confirm Password</label><div class="input-wrap"><input type="password" id="signupConfirm" placeholder="Repeat your password" autocomplete="new-password"><button class="eye-btn" type="button" onclick="Auth.togglePassword('signupConfirm',this)">&#128065;</button></div><span class="field-error" id="signupConfirmErr"></span></div>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doSignup()">Create Account</button>
+    <div class="auth-switch" style="margin-top:1rem;">Already have an account? <a onclick="Auth.showAuthPage('loginPage')">Sign in</a></div>
+  </div>
+</div>
+
+<!-- FORGOT PASSWORD -->
+<div class="auth-page" id="forgotPage">
+  <div class="auth-box">
+    <div class="auth-logo"><span class="cross">&#10011;</span><h1>ChristHub</h1></div>
+    <a class="back-link" onclick="Auth.showAuthPage('loginPage')">&#8592; Back to sign in</a>
+    <div class="auth-title">Reset your password</div>
+    <p style="font-size:13px;color:var(--text-mid);margin-bottom:1.25rem;line-height:1.6;">Enter your account email and we will send you a password reset link.</p>
+    <div class="alert-msg error" id="forgotAlert"></div>
+    <div class="form-group"><label>Email address</label><input type="email" id="forgotEmail" placeholder="your@email.com" autocomplete="email" inputmode="email"><span class="field-error" id="forgotEmailErr"></span></div>
+    <button class="btn btn-gold btn-full" style="padding:12px;" onclick="Auth.doForgotPassword()">Send Reset Link</button>
+    <div class="auth-switch" style="margin-top:1rem;">Remembered it? <a onclick="Auth.showAuthPage('loginPage')">Sign in instead</a></div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="App.closeSidebar()"></div>
+
+  <aside class="sidebar" id="appSidebar">
+    <div class="sidebar-logo"><div class="cross">&#10011;</div><h1>ChristHub</h1><p id="sidebarRoleLabel">Admin Portal</p></div>
+    <nav id="adminNav" style="display:none;">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Overview</div>
+        <div class="nav-item active" onclick="App.navigateTo('dashboard',this)"><span class="icon">&#8862;</span> Dashboard</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Church Management</div>
+        <div class="nav-item" onclick="App.navigateTo('members',this)"><span class="icon">&#128101;</span> Members</div>
+        <div class="nav-item" onclick="App.navigateTo('attendance',this)"><span class="icon">&#10003;</span> Attendance</div>
+        <div class="nav-item" onclick="App.navigateTo('departments',this)"><span class="icon">&#127963;</span> Departments</div>
+        <div class="nav-item" onclick="App.navigateTo('events',this)"><span class="icon">&#128197;</span> Events</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Finance</div>
+        <div class="nav-item" onclick="App.navigateTo('finance',this)"><span class="icon">&#128176;</span> Tithes &amp; Offering</div>
+        <div class="nav-item" onclick="App.navigateTo('reports',this)"><span class="icon">&#128202;</span> Reports</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Communication</div>
+        <div class="nav-item" onclick="App.navigateTo('broadcast',this)"><span class="icon">&#9993;</span> Broadcast</div>
+      </div>
+    </nav>
+    <nav id="memberNav" style="display:none;">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">My Portal</div>
+        <div class="nav-item active" onclick="App.navigateTo('mdashboard',this)"><span class="icon">&#8862;</span> Home</div>
+        <div class="nav-item" onclick="App.navigateTo('bible',this)"><span class="icon">&#128218;</span> Bible</div>
+        <div class="nav-item" onclick="App.navigateTo('hymnal',this)"><span class="icon">&#127925;</span> Hymnal</div>
+        <div class="nav-item" onclick="App.navigateTo('creeds',this)"><span class="icon">&#10013;</span> Creeds &amp; Confessions</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Church Life</div>
+        <div class="nav-item" onclick="App.navigateTo('mevents',this)"><span class="icon">&#128197;</span> Events</div>
+        <div class="nav-item" onclick="App.navigateTo('giving',this)"><span class="icon">&#128184;</span> Give Online</div>
+        <div class="nav-item" onclick="App.navigateTo('prayer',this)"><span class="icon">&#128591;</span> Prayer Requests</div>
+        <div class="nav-item" onclick="App.navigateTo('profile',this)"><span class="icon">&#128100;</span> My Profile</div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="user-avatar" id="sidebarAvatarText">PA</div>
+        <div class="user-info"><p id="sidebarUserName">Pastor Admin</p><span id="sidebarUserEmail"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fd9c99909493bd9e958f948e8995889fd3928f9a">[email&#160;protected]</a></span></div>
+      </div>
+      <button class="btn btn-outline" style="width:100%;margin-top:10px;font-size:12px;" onclick="Auth.logout()">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="hamburger" onclick="App.toggleSidebar()"><span></span><span></span><span></span></div>
+        <h2 id="topbarTitle">Dashboard</h2>
+      </div>
+      <div class="topbar-right">
+        <div class="notif-btn">&#128276;</div>
+        <button class="badge-btn" id="topbarActionBtn" onclick="App.topbarAction()">+ Add Member</button>
+      </div>
+    </header>
+
+    <!-- ADMIN DASHBOARD -->
+    <section class="page active" id="dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="s-label">Total Members</div><div class="s-value">847</div><div class="s-sub">&#8593; 12 this month</div></div>
+        <div class="stat-card gold-card"><div class="s-label">This Month&#39;s Tithes</div><div class="s-value">GHS 18,450</div><div class="s-sub">&#8593; 8% from last month</div></div>
+        <div class="stat-card"><div class="s-label">Sunday Attendance</div><div class="s-value">612</div><div class="s-sub">72% of members</div></div>
+        <div class="stat-card"><div class="s-label">Active Departments</div><div class="s-value">14</div><div class="s-sub">3 new volunteers</div></div>
+        <div class="stat-card"><div class="s-label">Upcoming Events</div><div class="s-value">6</div><div class="s-sub">Next: Sunday Service</div></div>
+        <div class="stat-card"><div class="s-label">New Converts</div><div class="s-value">23</div><div class="s-sub">This quarter</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Recent Members <button class="card-action" onclick="App.navigateTo('members')">View all &#8594;</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Dept</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Abena Mensah</td><td>Choir</td><td>Mar 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Kofi Asante</td><td>Ushers</td><td>Feb 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Ama Owusu</td><td>Youth</td><td>Mar 2025</td><td><span class="badge visitor">Visitor</span></td></tr>
+            <tr><td>Yaw Boateng</td><td>Men&#39;s Fell.</td><td>Jan 2025</td><td><span class="badge active">Active</span></td></tr>
+            <tr><td>Efua Darko</td><td>Women&#39;s</td><td>Mar 2025</td><td><span class="badge active">Active</span></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent Offerings <button class="card-action" onclick="App.navigateTo('finance')">View all &#8594;</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Member</th><th>Type</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Abena Mensah</td><td>Tithe</td><td>GHS 450</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Kofi Asante</td><td>Offering</td><td>GHS 80</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Ama Owusu</td><td>Building Fund</td><td>GHS 200</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Yaw Boateng</td><td>Tithe</td><td>GHS 600</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Efua Darko</td><td>Missions</td><td>GHS 150</td><td><span class="badge pending">Pending</span></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Upcoming Events</div>
+        <div class="event-list">
+          <div class="event-item"><div class="event-date"><div class="e-day">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Sunday Worship Service</h4><p>9:00 AM &mdash; Main Auditorium &middot; 600 expected</p></div><span class="badge active" style="margin-left:auto;">Today</span></div>
+          <div class="event-item"><div class="event-date"><div class="e-day">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Midweek Bible Study</h4><p>6:30 PM &mdash; Hall B</p></div></div>
+          <div class="event-item"><div class="event-date"><div class="e-day">29</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Youth Friday Fellowship</h4><p>5:00 PM &mdash; Youth Hall</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMBERS -->
+    <section class="page" id="members">
+      <div class="page-header"><h2>Members Directory</h2><div class="actions"><button class="btn btn-outline" onclick="App.showToast('Exporting CSV...')">Export CSV</button><button class="btn btn-gold" onclick="App.Members.openAddForm()">+ Add Member</button></div></div>
+      <div class="search-bar"><span class="s-icon">&#128269;</span><input type="text" placeholder="Search by name, phone or department..." oninput="App.Members.filter(this.value)"></div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Department</th><th>Joined</th><th>Status</th><th></th></tr></thead><tbody id="membersBody"></tbody></table></div></div>
+      <div id="addMemberForm" style="display:none;margin-top:1.25rem;">
+        <div class="card">
+          <div class="card-title">Add New Member</div>
+          <div class="form-row"><div class="form-group"><label>First Name</label><input type="text" id="mFirst" placeholder="Abena"></div><div class="form-group"><label>Last Name</label><input type="text" id="mLast" placeholder="Mensah"></div></div>
+          <div class="form-row"><div class="form-group"><label>Phone</label><input type="tel" id="mPhone" placeholder="0244 000 000"></div><div class="form-group"><label>Email</label><input type="email" id="mEmail" placeholder="abena@email.com"></div></div>
+          <div class="form-row">
+            <div class="form-group"><label>Department</label><select id="mDept"><option>Choir</option><option>Ushers</option><option>Youth</option><option>Men&#39;s Fellowship</option><option>Women&#39;s Fellowship</option><option>Children&#39;s Ministry</option><option>Media</option><option>Welfare</option></select></div>
+            <div class="form-group"><label>Status</label><select id="mStatus"><option>Active</option><option>Visitor</option><option>Inactive</option></select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-gold" onclick="App.Members.add()">Save Member</button><button class="btn btn-outline" onclick="document.getElementById('addMemberForm').style.display='none'">Cancel</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATTENDANCE -->
+    <section class="page" id="attendance">
+      <div class="page-header"><h2>Attendance Tracker</h2><div class="actions"><button class="btn btn-outline" onclick="App.navigateTo('attendance')">&#8635; Refresh</button><button class="btn btn-gold" onclick="Attendance.openCheckin()">&#10003; Mark Attendance</button></div></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="s-label">Last Sunday</div><div class="s-value" id="attLastSunday">612</div><div class="s-sub" id="attLastRate">72% rate</div></div>
+        <div class="stat-card"><div class="s-label">Midweek</div><div class="s-value">187</div><div class="s-sub">Wednesday</div></div>
+        <div class="stat-card"><div class="s-label">Youth Service</div><div class="s-value">94</div><div class="s-sub">Friday fellowship</div></div>
+        <div class="stat-card gold-card"><div class="s-label">Monthly Average</div><div class="s-value">68%</div><div class="s-sub">of total members</div></div>
+      </div>
+      <!-- Check-in Panel -->
+      <div id="checkinPanel" style="display:none;margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-title">
+            <span>&#10003; Live Check-in &mdash; <span id="checkinServiceName">Sunday Worship</span></span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="font-size:12px;color:var(--text-light);">Present: <strong id="checkinCount">0</strong></span>
+              <button class="btn btn-gold btn-sm" onclick="Attendance.saveCheckin()">Save Session</button>
+              <button class="btn btn-outline btn-sm" onclick="Attendance.closeCheckin()">Cancel</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">
+            <div class="search-bar" style="flex:1;margin:0;"><span class="s-icon">&#128269;</span><input type="text" id="checkinSearch" placeholder="Search member to check in..." oninput="Attendance.searchMembers(this.value)"></div>
+            <select id="checkinService" style="border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--cream);color:var(--navy);outline:none;" onchange="document.getElementById('checkinServiceName').textContent=this.options[this.selectedIndex].text">
+              <option>Sunday Worship</option><option>Midweek Study</option><option>Youth Friday</option><option>Prayer Meeting</option><option>Special Service</option>
+            </select>
+          </div>
+          <div id="checkinGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;max-height:380px;overflow-y:auto;"></div>
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;gap:12px;font-size:13px;">
+            <span style="color:var(--success);">&#9679; Present: <strong id="presentCount">0</strong></span>
+            <span style="color:var(--danger);">&#9679; Absent: <strong id="absentCount">0</strong></span>
+            <span style="color:var(--warning);">&#9679; Visitors: <strong id="visitorCountAtt">0</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Attendance Records</div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Service</th><th>Present</th><th>Absent</th><th>Visitors</th><th>Rate</th></tr></thead><tbody id="attendanceHistory">
+        <tr><td>Mar 16, 2025</td><td>Sunday Worship</td><td>612</td><td>235</td><td>18</td><td>72%</td></tr>
+        <tr><td>Mar 12, 2025</td><td>Midweek Study</td><td>187</td><td>660</td><td>5</td><td>22%</td></tr>
+        <tr><td>Mar 9, 2025</td><td>Sunday Worship</td><td>588</td><td>259</td><td>12</td><td>69%</td></tr>
+        <tr><td>Mar 7, 2025</td><td>Youth Friday</td><td>94</td><td>46</td><td>8</td><td>67%</td></tr>
+      </tbody></table></div></div>
+    </section>
+
+    <!-- DEPARTMENTS -->
+    <section class="page" id="departments">
+      <div class="page-header"><h2>Departments &amp; Groups</h2><div class="actions"><button class="btn btn-gold" onclick="App.showToast('Coming soon!')">+ New Department</button></div></div>
+      <div class="grid-3">
+        <div class="card" style="border-top:3px solid var(--gold)"><div class="card-title">Choir</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>64</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Deacon Ofori</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Thursdays 6PM</p></div>
+        <div class="card" style="border-top:3px solid var(--navy-light)"><div class="card-title">Ushers</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>42</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Sis. Adwoa</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Saturdays 4PM</p></div>
+        <div class="card" style="border-top:3px solid var(--success)"><div class="card-title">Youth Ministry</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>138</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Bro. Kwame</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Fridays 5PM</p></div>
+        <div class="card" style="border-top:3px solid var(--gold)"><div class="card-title">Women&#39;s Fellowship</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>210</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Mama Akosua</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">1st Saturday monthly</p></div>
+        <div class="card" style="border-top:3px solid var(--navy-light)"><div class="card-title">Men&#39;s Fellowship</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>185</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Elder Boateng</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">3rd Saturday monthly</p></div>
+        <div class="card" style="border-top:3px solid var(--success)"><div class="card-title">Media Team</div><p style="font-size:13px;color:var(--text-mid)">Members: <strong>28</strong></p><p style="font-size:13px;color:var(--text-mid)">Leader: Bro. Nana</p><p style="font-size:12px;color:var(--text-light);margin-top:6px">Sunday setup 7AM</p></div>
+      </div>
+    </section>
+
+    <!-- EVENTS (Admin) -->
+    <section class="page" id="events">
+      <div class="page-header"><h2>Events &amp; Programs</h2><div class="actions"><button class="btn btn-gold" onclick="Events.openForm()">+ Add Event</button></div></div>
+      <!-- Add/Edit Event Form -->
+      <div id="eventFormPanel" style="display:none;margin-bottom:1.25rem;">
+        <div class="card">
+          <div class="card-title" id="eventFormTitle">Add New Event</div>
+          <input type="hidden" id="eventEditId" value="">
+          <div class="form-row">
+            <div class="form-group"><label>Event Title</label><input type="text" id="evTitle" placeholder="e.g. Sunday Worship Service"></div>
+            <div class="form-group"><label>Event Type</label><select id="evType"><option>Worship Service</option><option>Bible Study</option><option>Fellowship</option><option>Conference</option><option>Prayer Meeting</option><option>Youth Event</option><option>Outreach</option><option>Other</option></select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Date</label><input type="date" id="evDate"></div>
+            <div class="form-group"><label>Time</label><input type="time" id="evTime" value="09:00"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Venue / Location</label><input type="text" id="evVenue" placeholder="Main Auditorium"></div>
+            <div class="form-group"><label>Expected Attendance</label><input type="number" id="evExpected" placeholder="0" min="0"></div>
+          </div>
+          <div class="form-group"><label>Description (optional)</label><textarea id="evDesc" rows="3" placeholder="Brief description of the event..."></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label>Status</label><select id="evStatus"><option value="active">Active</option><option value="visitor">Upcoming</option><option value="inactive">Cancelled</option></select></div>
+            <div class="form-group"><label>Notify Members?</label><select id="evNotify"><option value="yes">Yes &mdash; send SMS/email</option><option value="no">No &mdash; save quietly</option></select></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-gold" onclick="Events.save()">Save Event</button>
+            <button class="btn btn-outline" onclick="Events.closeForm()">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <!-- Event Search + Filter -->
+      <div style="display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;">
+        <div class="search-bar" style="flex:1;margin:0;"><span class="s-icon">&#128269;</span><input type="text" placeholder="Search events..." oninput="Events.filter(this.value)"></div>
+        <select onchange="Events.filterStatus(this.value)" style="border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;background:var(--cream);color:var(--navy);outline:none;">
+          <option value="all">All Events</option><option value="active">Active</option><option value="visitor">Upcoming</option><option value="inactive">Cancelled</option>
+        </select>
+      </div>
+      <div class="event-list" id="eventList"></div>
+    </section>
+
+    <!-- FINANCE -->
+    <section class="page" id="finance">
+      <div class="page-header"><h2>Tithes &amp; Offerings</h2><div class="actions"><button class="btn btn-gold" onclick="App.Modal.open('givingModal')">+ Record Offering</button></div></div>
+      <div class="finance-summary">
+        <div class="stat-card gold-card"><div class="s-label">Total This Month</div><div class="s-value">GHS 18,450</div><div class="s-sub">March 2025</div></div>
+        <div class="stat-card"><div class="s-label">Tithes</div><div class="s-value">GHS 12,200</div><div class="s-sub">66% of total</div></div>
+        <div class="stat-card"><div class="s-label">Offerings</div><div class="s-value">GHS 3,850</div><div class="s-sub">21% of total</div></div>
+        <div class="stat-card"><div class="s-label">Special Funds</div><div class="s-value">GHS 2,400</div><div class="s-sub">Building + Missions</div></div>
+      </div>
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="card-title">Fund Progress</div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Building Fund</span><span style="font-weight:500">GHS 1,400 / GHS 5,000</span></div><div class="progress-bar"><div class="progress-fill" style="width:28%"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Missions Fund</span><span style="font-weight:500">GHS 1,000 / GHS 2,000</span></div><div class="progress-bar"><div class="progress-fill" style="width:50%"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Welfare Fund</span><span style="font-weight:500">GHS 850 / GHS 1,500</span></div><div class="progress-bar"><div class="progress-fill" style="width:57%"></div></div></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Transaction Records <button class="card-action" onclick="App.showToast('Exporting PDF...')">Export PDF</button></div><div class="table-wrap"><table><thead><tr><th>Member</th><th>Date</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody id="financeBody"></tbody></table></div></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="reports">
+      <div class="page-header"><h2>Reports &amp; Analytics</h2><div class="actions"><button class="btn btn-gold" onclick="App.showToast('Generating report...')">Export Report</button></div></div>
+      <div class="grid-2">
+        <div class="card"><div class="card-title">Quarterly Income (GHS)</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Tithes</th><th>Offerings</th><th>Total</th></tr></thead><tbody><tr><td>January</td><td>10,200</td><td>3,100</td><td><strong>15,800</strong></td></tr><tr><td>February</td><td>11,400</td><td>3,400</td><td><strong>17,100</strong></td></tr><tr><td>March</td><td>12,200</td><td>3,850</td><td><strong>18,450</strong></td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-title">Membership Growth</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>New</th><th>Active</th><th>Total</th></tr></thead><tbody><tr><td>January</td><td>18</td><td>801</td><td>812</td></tr><tr><td>February</td><td>22</td><td>819</td><td>835</td></tr><tr><td>March</td><td>12</td><td>831</td><td>847</td></tr></tbody></table></div></div>
+      </div>
+    </section>
+
+    <!-- BROADCAST -->
+    <section class="page" id="broadcast">
+      <div class="page-header"><h2>Broadcast Message</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Send Message</div>
+          <div class="form-group"><label>Recipients</label><select><option>All Members (847)</option><option>Choir (64)</option><option>Youth Ministry (138)</option><option>Women&#39;s Fellowship (210)</option><option>Men&#39;s Fellowship (185)</option></select></div>
+          <div class="form-group"><label>Channel</label><select><option>SMS</option><option>Email</option><option>Both SMS &amp; Email</option></select></div>
+          <div class="form-group"><label>Subject</label><input type="text" placeholder="Sunday Service Reminder"></div>
+          <div class="form-group"><label>Message</label><textarea rows="5" placeholder="Dear members, we warmly invite you to join us this Sunday..."></textarea></div>
+          <button class="btn btn-gold" onclick="App.showToast('Message sent to 847 members!')">Send Broadcast</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent Broadcasts</div>
+          <div class="prayer-card"><div class="p-from">Sunday Reminder &#8594; All Members</div><div class="p-text">Join us this Sunday at 9AM...</div><div class="p-date">Mar 15, 2025 &middot; SMS + Email &middot; 847 sent</div></div>
+          <div class="prayer-card"><div class="p-from">Easter Program &#8594; All Members</div><div class="p-text">We are excited to announce our Easter celebration...</div><div class="p-date">Mar 10, 2025 &middot; Email &middot; 847 sent</div></div>
+          <div class="prayer-card"><div class="p-from">Choir Rehearsal &#8594; Choir (64)</div><div class="p-text">Reminder: Choir rehearsal this Thursday at 6PM...</div><div class="p-date">Mar 8, 2025 &middot; SMS &middot; 64 sent</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMBER DASHBOARD -->
+    <section class="page" id="mdashboard">
+      <div class="devo-card">
+        <div class="d-date">Today&#39;s Devotional &middot; March 22, 2025</div>
+        <h3>Walk in Faith, Not in Fear</h3>
+        <p>God has not given us a spirit of fear, but of power, of love, and of a sound mind. Whatever challenges you face today, remember that His strength is made perfect in your weakness. Step forward boldly in faith.</p>
+        <div class="d-ref">&mdash; 2 Timothy 1:7 | &#8220;For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.&#8221;</div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-title">My Giving Summary</div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Type</th><th>Amount</th></tr></thead><tbody><tr><td>Mar 2025</td><td>Tithe</td><td>GHS 450</td></tr><tr><td>Mar 2025</td><td>Offering</td><td>GHS 80</td></tr><tr><td>Feb 2025</td><td>Tithe</td><td>GHS 450</td></tr></tbody></table></div><button class="btn btn-gold" style="margin-top:1rem;width:100%;" onclick="App.navigateTo('giving')">Give Now</button></div>
+        <div class="card"><div class="card-title">Upcoming Events</div><div class="event-list">
+          <div class="event-item" style="padding:0.75rem 0;border-bottom:1px solid var(--border);border-left:none;border-right:none;border-top:none;border-radius:0;"><div class="event-date" style="padding:5px 8px"><div class="e-day" style="font-size:15px">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4 style="font-size:13px">Sunday Service</h4><p>9:00 AM</p></div></div>
+          <div class="event-item" style="padding:0.75rem 0;border:none;border-radius:0;"><div class="event-date" style="padding:5px 8px"><div class="e-day" style="font-size:15px">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4 style="font-size:13px">Bible Study</h4><p>6:30 PM</p></div></div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- BIBLE -->
+    <section class="page" id="bible">
+      <!-- Bible Search Bar -->
+      <div style="margin-bottom:1rem;">
+        <div class="search-bar" style="margin:0;">
+          <span class="s-icon">&#128269;</span>
+          <input type="text" id="bibleSearchInput" placeholder="Search across all verses... (e.g. love, faith, salvation)" oninput="App.Bible.search(this.value)">
+          <button class="btn btn-outline btn-sm" id="bibleSearchClear" style="display:none;padding:4px 10px;font-size:11px;" onclick="App.Bible.clearSearch()">Clear</button>
+        </div>
+        <div id="bibleSearchResults" style="display:none;background:var(--white);border:1px solid var(--border);border-radius:0 0 10px 10px;max-height:300px;overflow-y:auto;margin-top:-1px;"></div>
+      </div>
+      <div class="bible-wrap">
+        <div class="bible-nav">
+          <h3>Books</h3>
+          <div class="book-group"><div class="book-group-label">Old Testament</div>
+            <div class="book-item active" onclick="App.Bible.load('Genesis',1,this)">Genesis</div>
+            <div class="book-item" onclick="App.Bible.load('Psalms',23,this)">Psalms</div>
+            <div class="book-item" onclick="App.Bible.load('Proverbs',1,this)">Proverbs</div>
+            <div class="book-item" onclick="App.Bible.load('Isaiah',40,this)">Isaiah</div>
+          </div>
+          <div class="book-group"><div class="book-group-label">New Testament</div>
+            <div class="book-item" onclick="App.Bible.load('Matthew',5,this)">Matthew</div>
+            <div class="book-item" onclick="App.Bible.load('John',3,this)">John</div>
+            <div class="book-item" onclick="App.Bible.load('Romans',8,this)">Romans</div>
+            <div class="book-item" onclick="App.Bible.load('1 Corinthians',13,this)">1 Corinthians</div>
+            <div class="book-item" onclick="App.Bible.load('Philippians',4,this)">Philippians</div>
+            <div class="book-item" onclick="App.Bible.load('Hebrews',11,this)">Hebrews</div>
+            <div class="book-item" onclick="App.Bible.load('Revelation',1,this)">Revelation</div>
+          </div>
+        </div>
+        <div class="bible-content">
+          <div class="bible-controls">
+            <select id="bibleTranslation" onchange="App.Bible.reload()"><option value="KJV">KJV</option><option value="NIV">NIV</option><option value="ESV">ESV</option><option value="NKJV">NKJV</option></select>
+            <select id="bibleChapter" onchange="App.Bible.reload()"></select>
+            <button class="btn btn-outline" style="font-size:12px;" onclick="App.Bible.toggleNotes()">+ My Notes</button>
+          </div>
+          <div class="chapter-title" id="chapterTitle">Genesis 1</div>
+          <div id="versesContainer"></div>
+          <div id="notePanel" class="note-panel" style="display:none;margin-top:1rem;">
+            <div style="font-size:11px;color:var(--gold-dark);font-weight:600;margin-bottom:6px;">My Notes</div>
+            <textarea rows="4" placeholder="Write your reflections, insights or sermon notes here..."></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <button class="btn btn-gold btn-sm" onclick="App.Bible.saveNote()">Save Note</button>
+              <button class="btn btn-outline btn-sm" onclick="App.Bible.toggleNotes()">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HYMNAL -->
+    <section class="page" id="hymnal">
+      <div class="page-header"><h2>Hymnal</h2></div>
+      <div class="tabs">
+        <button class="tab active" onclick="App.Hymnal.filter('all',this)">All Hymns</button>
+        <button class="tab" onclick="App.Hymnal.filter('worship',this)">Worship</button>
+        <button class="tab" onclick="App.Hymnal.filter('praise',this)">Praise</button>
+        <button class="tab" onclick="App.Hymnal.filter('communion',this)">Communion</button>
+        <button class="tab" onclick="App.Hymnal.filter('closing',this)">Closing</button>
+      </div>
+      <div class="search-bar"><span class="s-icon">&#128269;</span><input type="text" id="hymnSearchInput" placeholder="Search hymns by title or number..." oninput="App.Hymnal.search(this.value)"></div>
+      <div class="hymn-grid" id="hymnGrid"></div>
+    </section>
+
+    <!-- CREEDS -->
+    <section class="page" id="creeds">
+      <div class="page-header"><h2>Creeds &amp; Confessions</h2></div>
+      <div class="tabs">
+        <button class="tab active" onclick="App.Creeds.show('apostles',this)">Apostles&#39; Creed</button>
+        <button class="tab" onclick="App.Creeds.show('nicene',this)">Nicene Creed</button>
+        <button class="tab" onclick="App.Creeds.show('lords',this)">Lord&#39;s Prayer</button>
+        <button class="tab" onclick="App.Creeds.show('ten',this)">Ten Commandments</button>
+        <button class="tab" onclick="App.Creeds.show('westminster',this)">Westminster</button>
+      </div>
+      <div id="creedContent"></div>
+    </section>
+
+    <!-- MEMBER EVENTS -->
+    <section class="page" id="mevents">
+      <div class="page-header"><h2>Church Events</h2></div>
+      <div class="event-list">
+        <div class="event-item"><div class="event-date"><div class="e-day">23</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Sunday Worship Service</h4><p>9:00 AM &mdash; Main Auditorium</p></div><button class="btn btn-gold event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+        <div class="event-item"><div class="event-date"><div class="e-day">26</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Midweek Bible Study</h4><p>6:30 PM &mdash; Hall B</p></div><button class="btn btn-outline event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+        <div class="event-item"><div class="event-date"><div class="e-day">29</div><div class="e-mon">Mar</div></div><div class="event-info"><h4>Youth Friday Fellowship</h4><p>5:00 PM &mdash; Youth Hall</p></div><button class="btn btn-outline event-rsvp btn-sm" onclick="App.rsvp(this)">RSVP</button></div>
+      </div>
+    </section>
+
+    <!-- GIVE ONLINE -->
+    <section class="page" id="giving">
+      <div class="page-header"><h2>Give Online</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Make a Contribution</div>
+          <div class="form-group"><label>Giving Type</label><select><option>Tithe</option><option>Offering</option><option>Building Fund</option><option>Missions Fund</option><option>Welfare Fund</option><option>Special Offering</option></select></div>
+          <div class="form-group"><label>Amount (GHS)</label><input type="number" placeholder="0.00" inputmode="decimal" min="1"></div>
+          <div class="form-group"><label>Payment Method</label><select><option>MTN Mobile Money</option><option>Vodafone Cash</option><option>AirtelTigo Money</option><option>Bank Transfer</option><option>Card Payment</option></select></div>
+          <div class="form-group"><label>Phone / Account Number</label><input type="tel" placeholder="0244 000 000"></div>
+          <div class="form-group"><label>Note (optional)</label><input type="text" placeholder="e.g. March tithe"></div>
+          <button class="btn btn-gold btn-full" style="padding:12px;" onclick="App.showToast('Payment initiated! Check your phone for MoMo prompt.')">Give Now via Paystack</button>
+        </div>
+        <div class="card">
+          <div class="card-title">My Giving History <button class="card-action" onclick="GivingStatement.download()" style="background:var(--gold);color:var(--navy);border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;border:none;cursor:pointer;">&#8681; Download Statement PDF</button></div>
+          <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;">
+            <select id="stmtYear" style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;background:var(--cream);outline:none;" onchange="GivingStatement.filterYear(this.value)">
+              <option value="2025">2025</option><option value="2024">2024</option>
+            </select>
+            <select id="stmtMonth" style="border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;background:var(--cream);outline:none;" onchange="GivingStatement.filterYear()">
+              <option value="all">All Months</option><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>
+            </select>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody id="givingHistoryBody">
+            <tr><td>Mar 16, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Mar 16, 2025</td><td>Offering</td><td>GHS 80.00</td><td>Cash</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Feb 9, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Feb 9, 2025</td><td>Building Fund</td><td>GHS 200.00</td><td>Bank Transfer</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Jan 19, 2025</td><td>Tithe</td><td>GHS 450.00</td><td>MTN MoMo</td><td><span class="badge paid">Paid</span></td></tr>
+            <tr><td>Jan 19, 2025</td><td>Offering</td><td>GHS 50.00</td><td>Cash</td><td><span class="badge paid">Paid</span></td></tr>
+          </tbody></table></div>
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;flex-wrap:wrap;gap:8px;">
+            <span style="color:var(--text-mid)">Total shown</span>
+            <strong id="givingTotal">GHS 1,680.00</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRAYER -->
+    <section class="page" id="prayer">
+      <div class="page-header"><h2>Prayer Requests</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Submit a Prayer Request</div>
+          <div class="form-group"><label>Your Name (optional)</label><input type="text" placeholder="Anonymous or your name"></div>
+          <div class="form-group"><label>Prayer Request</label><textarea rows="4" placeholder="Share what you would like the church to pray with you about..."></textarea></div>
+          <div class="form-group"><label>Visibility</label><select><option>Share with church</option><option>Pastoral team only</option></select></div>
+          <button class="btn btn-gold" onclick="App.showToast('Prayer request submitted! The church will pray with you.')">Submit Request</button>
+        </div>
+        <div>
+          <div class="card-title" style="margin-bottom:0.75rem;">Church Prayer Wall</div>
+          <div class="prayer-card"><div class="p-from">Abena M.</div><div class="p-text">Please pray for my mother&#39;s recovery from surgery. Believing God for a miracle.</div><div class="p-date">March 18, 2025 &middot; 14 people praying</div></div>
+          <div class="prayer-card"><div class="p-from">Anonymous</div><div class="p-text">Praying for financial breakthrough and job placement this month.</div><div class="p-date">March 17, 2025 &middot; 8 people praying</div></div>
+          <div class="prayer-card"><div class="p-from">Kofi A.</div><div class="p-text">Believing God for wisdom as I start my new business this April.</div><div class="p-date">March 15, 2025 &middot; 22 people praying</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="page" id="profile">
+      <div class="page-header"><h2>My Profile</h2></div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:1.5rem;">
+            <div style="width:60px;height:60px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--gold);font-family:'Cormorant Garamond',serif;font-weight:700;flex-shrink:0;" id="profileAvatarLg">AM</div>
+            <div><p style="font-size:16px;font-weight:600;color:var(--navy);" id="profileDisplayName">Abena Mensah</p><p style="font-size:12px;color:var(--text-light);">Member since January 2024</p></div>
+          </div>
+          <div class="form-group"><label>Full Name</label><input type="text" value="Abena Mensah"></div>
+          <div class="form-row"><div class="form-group"><label>Phone</label><input type="tel" value="0244 123 456"></div><div class="form-group"><label>Email</label><input type="email" value="abena@christhub.org"></div></div>
+          <div class="form-row"><div class="form-group"><label>Department</label><select><option>Choir</option><option>Ushers</option><option>Youth</option></select></div><div class="form-group"><label>Cell Group</label><input type="text" value="North Accra Cell 4"></div></div>
+          <button class="btn btn-gold" onclick="App.showToast('Profile updated successfully!')">Save Changes</button>
+        </div>
+        <div class="card"><div class="card-title">My Stats</div>
+          <div style="display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Attendance Rate</span><strong>86%</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Total Giving (2025)</span><strong>GHS 1,630</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Department</span><strong>Choir</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text-mid)">Bible Reading Streak</span><strong>14 days &#128293;</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:13px;"><span style="color:var(--text-mid)">Prayer Requests</span><strong>3 submitted</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /.main -->
+
+  <nav class="bottom-nav" id="bottomNav"><div class="bottom-nav-inner" id="bottomNavInner"></div></nav>
+</div><!-- /#appShell -->
+
+<!-- RECORD OFFERING MODAL -->
+<div class="modal-overlay" id="givingModal">
+  <div class="modal">
+    <button class="modal-close" onclick="App.Modal.close('givingModal')">&#10005;</button>
+    <h3>Record Offering</h3>
+    <div class="form-group"><label>Member Name</label><input type="text" placeholder="Start typing to search..."></div>
+    <div class="form-row">
+      <div class="form-group"><label>Amount (GHS)</label><input type="number" id="offerAmount" placeholder="0.00" inputmode="decimal" min="1"></div>
+      <div class="form-group"><label>Type</label><select id="offerType"><option>Tithe</option><option>Offering</option><option>Building Fund</option><option>Missions</option><option>Welfare</option></select></div>
+    </div>
+    <div class="form-group"><label>Payment Method</label><select id="offerMethod"><option>Cash</option><option>MTN MoMo</option><option>Vodafone Cash</option><option>AirtelTigo Money</option><option>Bank Transfer</option></select></div>
+    <div style="display:flex;gap:8px;margin-top:1rem;flex-wrap:wrap;">
+      <button class="btn btn-gold" style="flex:1;" onclick="App.Finance.recordOffering()">Record Offering</button>
+      <button class="btn btn-outline" onclick="App.Modal.close('givingModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     SCRIPTS — must load in EXACTLY this order
+     Each file depends on the one above it
+     ══════════════════════════════════════════════════════════ -->
+
+<!-- 1. config.js — YOUR API KEYS. Fill this in before going live -->
+<script src="js/config.js"></script>
+
+<!-- 2. data.js — Hymns, Creeds, Bible passages, demo seed data -->
+<script src="js/data.js"></script>
+
+<!-- 3. auth.js — Login, Signup, Forgot Password logic -->
+<script src="js/auth.js"></script>
+
+<!-- 4. api.js — All live calls: Airtable, Bible API, Paystack, Brevo -->
+<script src="js/api.js"></script>
+
+<!-- 5. app.js — Main application: navigation, members, finance, Bible -->
+<script src="js/app.js"></script>
+
+<!-- 6. features.js — Attendance check-in, Events CRUD, Giving PDF -->
+<script src="js/features.js"></script>
+
+<!-- Bootstrap — runs once all scripts above are ready -->
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    /* Pre-render static sections that don't need the API */
+    App.Hymnal.render("all");
+    App.Creeds.show("apostles");
+    App.Bible.load("Genesis", 1);
+    App.updateBottomNavVisibility();
+
+    /* Render the events list using seed data */
+    if (typeof Events !== "undefined") {
+      Events.render();
+    }
+  });
+
+  /* Allow Enter key to submit auth forms */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var active = document.querySelector(".auth-page.active");
+    if (!active) return;
+    if (active.id === "loginPage")  Auth.doLogin();
+    if (active.id === "signupPage") Auth.doSignup();
+    if (active.id === "forgotPage") Auth.doForgotPassword();
+  });
+</script>
+
+</body>
+</html>
