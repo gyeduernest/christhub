@@ -1,577 +1,752 @@
 /* ============================================================
-   ChristHub — app.js (Production)
-   Main application module — calls API module for live data
-   Depends on: config.js → data.js → auth.js → api.js → app.js
+   ChristHub — api.js (Airtable Edition)
+   Reads config from config.js — load config.js first in HTML
+   ============================================================ */
+
+const API = (() => {
+
+  /* ── INTERNAL HELPERS ─────────────────────────────────── */
+
+  const BASE_URL = `https://api.airtable.com/v0/${CH_CONFIG.AIRTABLE_BASE_ID}`
+
+  function headers() {
+    return {
+      'Authorization': `Bearer ${CH_CONFIG.AIRTABLE_TOKEN}`,
+      'Content-Type':  'application/json',
+    }
+  }
+
+  async function airtableFetch(path, options = {}) {
+    const res = await fetch(`${BASE_URL}${path}`, {
+      headers: headers(),
+      ...options,
+    })
+    if (!res.ok) {
+      const errText = await res.text()
+      throw new Error(`Airtable error ${res.status}: ${errText}`)
+    }
+    return res.json()
+  }
+
+  function normaliseStatus(s) {
+    return (s || 'active').toLowerCase()
+  }
+
+  function cap(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+  }
+
+  /* ============================================================
+     USERS — Login & Signup against Airtable Users table
+     ============================================================ */
+  const Users = {
+
+    async login(email, password, role) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table    = CH_CONFIG.AIRTABLE_TABLES.USERS
+      const formula  = encodeURIComponent(`AND(LOWER({Email})="${email.toLowerCase()}",{Password}="${password}",{Role}="${cap(role)}")`)
+      const data     = await airtableFetch(`/${encodeURIComponent(table)}?filterByFormula=${formula}&maxRecords=1`)
+      if (!data.records || data.records.length === 0) return null
+      const r   = data.records[0]
+      const name = r.fields['Name'] || ''
+      const words = name.trim().split(' ')
+      return {
+        id:     r.id,
+        name,
+        email:  r.fields['Email']      || email,
+        role:   (r.fields['Role']      || 'member').toLowerCase(),
+        dept:   r.fields['Department'] || '',
+        avatar: ((words[0]?.[0] || '') + (words[1]?.[0] || words[0]?.[1] || '')).toUpperCase(),
+      }
+    },
+
+    async signup(data, role) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table   = CH_CONFIG.AIRTABLE_TABLES.USERS
+      const formula = encodeURIComponent(`LOWER({Email})="${data.email.toLowerCase()}"`)
+      const exists  = await airtableFetch(`/${encodeURIComponent(table)}?filterByFormula=${formula}&maxRecords=1`)
+      if (exists.records && exists.records.length > 0) {
+        throw new Error('An account with this email already exists.')
+      }
+      const words  = (data.name || '').trim().split(' ')
+      const avatar = ((words[0]?.[0] || '') + (words[1]?.[0] || words[0]?.[1] || '')).toUpperCase()
+      const result = await airtableFetch(`/${encodeURIComponent(table)}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          fields: {
+            'Name':       data.name,
+            'Email':      data.email.toLowerCase(),
+            'Password':   data.password,
+            'Role':       cap(role),
+            'Department': role === 'admin' ? 'Leadership' : 'General',
+          }
+        })
+      })
+      return {
+        id: result.id, name: data.name,
+        email: data.email, role, avatar,
+        dept: role === 'admin' ? 'Leadership' : 'General',
+      }
+    },
+  }
+
+  /* ============================================================
+     MEMBERS
+     ============================================================ */
+  const Members = {
+
+    async getAll() {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.MEMBERS
+      const data  = await airtableFetch(
+        `/${encodeURIComponent(table)}?sort[0][field]=Name&sort[0][direction]=asc`
+      )
+      return data.records.map(r => ({
+        id:        r.id,
+        name:      r.fields['Name']        || '',
+        email:     r.fields['Email']       || '',
+        phone:     r.fields['Phone']       || '—',
+        dept:      r.fields['Department']  || '—',
+        status:    normaliseStatus(r.fields['Status']),
+        role:      normaliseStatus(r.fields['Role'] || 'member'),
+        joined:    r.fields['Joined Date']
+                     ? new Date(r.fields['Joined Date']).toLocaleDateString('en-GB',{month:'short',year:'numeric'})
+                     : '—',
+        photoUrl:  r.fields['Photo']?.[0]?.url || null,
+        cellGroup: r.fields['Cell Group']  || '',
+      }))
+    },
+
+    async create(member) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table  = CH_CONFIG.AIRTABLE_TABLES.MEMBERS
+      const result = await airtableFetch(`/${encodeURIComponent(table)}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          fields: {
+            'Name':        member.name,
+            'Email':       member.email      || '',
+            'Phone':       member.phone      || '',
+            'Department':  member.dept       || '',
+            'Status':      cap(member.status || 'active'),
+            'Role':        'Member',
+            'Joined Date': new Date().toISOString().split('T')[0],
+            'Cell Group':  member.cellGroup  || '',
+          }
+        })
+      })
+      return result
+    },
+
+    async update(airtableId, fields) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.MEMBERS
+      return airtableFetch(`/${encodeURIComponent(table)}/${airtableId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ fields })
+      })
+    },
+
+    async delete(airtableId) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.MEMBERS
+      return airtableFetch(`/${encodeURIComponent(table)}/${airtableId}`, {
+        method: 'DELETE'
+      })
+    },
+  }
+
+  /* ============================================================
+     TRANSACTIONS
+     ============================================================ */
+  const Transactions = {
+
+    async getAll() {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.TRANSACTIONS
+      const data  = await airtableFetch(
+        `/${encodeURIComponent(table)}?sort[0][field]=Date&sort[0][direction]=desc`
+      )
+      return data.records.map(r => ({
+        id:        r.id,
+        member:    r.fields['Member Name'] || 'Unknown',
+        date:      r.fields['Date']
+                     ? new Date(r.fields['Date']).toLocaleDateString('en-GB',{day:'numeric',month:'short'})
+                     : '—',
+        type:      r.fields['Type']      || '—',
+        amount:    `GHS ${parseFloat(r.fields['Amount'] || 0).toFixed(2)}`,
+        method:    r.fields['Method']    || '—',
+        status:    normaliseStatus(r.fields['Status'] || 'paid'),
+        reference: r.fields['Reference'] || '',
+      }))
+    },
+
+    async create(tx) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table  = CH_CONFIG.AIRTABLE_TABLES.TRANSACTIONS
+      const result = await airtableFetch(`/${encodeURIComponent(table)}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          fields: {
+            'Member Name': tx.member,
+            'Date':        new Date().toISOString().split('T')[0],
+            'Type':        tx.type,
+            'Amount':      parseFloat(tx.amount),
+            'Method':      tx.method,
+            'Status':      'Paid',
+            'Reference':   tx.reference || `CH-${Date.now()}`,
+          }
+        })
+      })
+      return result
+    },
+  }
+
+  /* ============================================================
+     EVENTS
+     ============================================================ */
+  const Events = {
+
+    async getAll() {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.EVENTS
+      const data  = await airtableFetch(
+        `/${encodeURIComponent(table)}?sort[0][field]=Date&sort[0][direction]=asc`
+      )
+      return data.records.map(r => ({
+        id:       r.id,
+        title:    r.fields['Title']       || '',
+        type:     r.fields['Type']        || '',
+        date:     r.fields['Date']        || '',
+        time:     r.fields['Time']        || '09:00',
+        venue:    r.fields['Venue']       || '',
+        expected: r.fields['Expected']    || 0,
+        desc:     r.fields['Description'] || '',
+        status:   normaliseStatus(r.fields['Status'] || 'active'),
+      }))
+    },
+
+    async create(ev) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table  = CH_CONFIG.AIRTABLE_TABLES.EVENTS
+      const result = await airtableFetch(`/${encodeURIComponent(table)}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          fields: {
+            'Title':       ev.title,
+            'Type':        ev.type,
+            'Date':        ev.date,
+            'Time':        ev.time,
+            'Venue':       ev.venue,
+            'Expected':    ev.expected || 0,
+            'Description': ev.desc     || '',
+            'Status':      cap(ev.status || 'active'),
+          }
+        })
+      })
+      return result
+    },
+
+    async update(airtableId, ev) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.EVENTS
+      return airtableFetch(`/${encodeURIComponent(table)}/${airtableId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          fields: {
+            'Title':       ev.title,
+            'Type':        ev.type        || '',
+            'Date':        ev.date,
+            'Time':        ev.time        || '09:00',
+            'Venue':       ev.venue       || '',
+            'Expected':    ev.expected    || 0,
+            'Description': ev.desc        || '',
+            'Status':      cap(ev.status  || 'active'),
+          }
+        })
+      })
+    },
+
+    async delete(airtableId) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.EVENTS
+      return airtableFetch(`/${encodeURIComponent(table)}/${airtableId}`, {
+        method: 'DELETE'
+      })
+    },
+  }
+
+  /* ============================================================
+     ATTENDANCE
+     ============================================================ */
+  const Attendance = {
+
+    async saveSession({ service, date, records }) {
+      if (!CH_CONFIG.FEATURES.LIVE_AIRTABLE) return null
+      const table = CH_CONFIG.AIRTABLE_TABLES.ATTENDANCE
+      // Airtable allows max 10 records per batch create
+      for (let i = 0; i < records.length; i += 10) {
+        const chunk = records.slice(i, i + 10)
+        await airtableFetch(`/${encodeURIComponent(table)}`, {
+          method: 'POST',
+          body: JSON.stringify({
+            records: chunk.map(r => ({
+              fields: {
+                'Member Name': r.memberName,
+                'Service':     service,
+                'Date':        date,
+                'Status':      cap(r.status),
+              }
+            }))
+          })
+        })
+      }
+      return true
+    },
+  }
+
+  /* ============================================================
+     BIBLE — API.Bible (full 66 books)
+     ============================================================ */
+  const Bible = {
+
+    _ids() {
+      return {
+        KJV:  CH_CONFIG.BIBLE_ID_KJV,
+        NIV:  CH_CONFIG.BIBLE_ID_NIV,
+        ESV:  CH_CONFIG.BIBLE_ID_ESV,
+        NKJV: CH_CONFIG.BIBLE_ID_NKJV,
+      }
+    },
+
+    _books: {
+      'Genesis':'GEN','Exodus':'EXO','Leviticus':'LEV','Numbers':'NUM','Deuteronomy':'DEU',
+      'Joshua':'JOS','Judges':'JDG','Ruth':'RUT','1 Samuel':'1SA','2 Samuel':'2SA',
+      '1 Kings':'1KI','2 Kings':'2KI','1 Chronicles':'1CH','2 Chronicles':'2CH',
+      'Ezra':'EZR','Nehemiah':'NEH','Esther':'EST','Job':'JOB','Psalms':'PSA',
+      'Proverbs':'PRO','Ecclesiastes':'ECC','Isaiah':'ISA','Jeremiah':'JER',
+      'Lamentations':'LAM','Ezekiel':'EZK','Daniel':'DAN','Hosea':'HOS','Joel':'JOL',
+      'Amos':'AMO','Obadiah':'OBA','Jonah':'JON','Micah':'MIC','Nahum':'NAH',
+      'Habakkuk':'HAB','Zephaniah':'ZEP','Haggai':'HAG','Zechariah':'ZEC','Malachi':'MAL',
+      'Matthew':'MAT','Mark':'MRK','Luke':'LUK','John':'JHN','Acts':'ACT',
+      'Romans':'ROM','1 Corinthians':'1CO','2 Corinthians':'2CO','Galatians':'GAL',
+      'Ephesians':'EPH','Philippians':'PHP','Colossians':'COL',
+      '1 Thessalonians':'1TH','2 Thessalonians':'2TH',
+      '1 Timothy':'1TI','2 Timothy':'2TI','Titus':'TIT','Philemon':'PHM',
+      'Hebrews':'HEB','James':'JAS','1 Peter':'1PE','2 Peter':'2PE',
+      '1 John':'1JN','2 John':'2JN','3 John':'3JN','Jude':'JUD','Revelation':'REV',
+    },
+
+    async getChapter(bookName, chapterNum, translation = 'KJV') {
+      if (!CH_CONFIG.FEATURES.LIVE_BIBLE) return null
+      try {
+        const bibleId = this._ids()[translation] || CH_CONFIG.BIBLE_ID_KJV
+        const bookId  = this._books[bookName]
+        if (!bookId) return null
+        const chapterId = `${bookId}.${chapterNum}`
+        const url       = `https://api.scripture.api.bible/v1/bibles/${bibleId}/chapters/${chapterId}/verses`
+        const res       = await fetch(url, { headers: { 'api-key': CH_CONFIG.BIBLE_API_KEY } })
+        if (!res.ok) return null
+        const data      = await res.json()
+        const verseIds  = data.data.map(v => v.id)
+        const texts     = await Promise.all(verseIds.map(async (vid) => {
+          const vr   = await fetch(
+            `https://api.scripture.api.bible/v1/bibles/${bibleId}/verses/${vid}?content-type=text&include-verse-numbers=false`,
+            { headers: { 'api-key': CH_CONFIG.BIBLE_API_KEY } }
+          )
+          const vd   = await vr.json()
+          return vd.data?.content?.trim() || ''
+        }))
+        return texts.filter(Boolean)
+      } catch (err) {
+        console.warn('[ChristHub] Bible API failed, using local data:', err.message)
+        return null
+      }
+    },
+
+    async search(query, translation = 'KJV') {
+      if (!CH_CONFIG.FEATURES.LIVE_BIBLE) return []
+      try {
+        const bibleId = this._ids()[translation] || CH_CONFIG.BIBLE_ID_KJV
+        const res     = await fetch(
+          `https://api.scripture.api.bible/v1/bibles/${bibleId}/search?query=${encodeURIComponent(query)}&limit=20`,
+          { headers: { 'api-key': CH_CONFIG.BIBLE_API_KEY } }
+        )
+        if (!res.ok) return []
+        const data = await res.json()
+        return (data.data?.verses || []).map(v => ({
+          reference: v.reference,
+          text:      v.text,
+          bookName:  v.bookName,
+          chapter:   v.chapterNum,
+          verse:     v.verseNum,
+        }))
+      } catch (err) {
+        console.warn('[ChristHub] Bible search failed:', err.message)
+        return []
+      }
+    },
+  }
+
+  /* ============================================================
+     PAYSTACK — Online Giving
+     ============================================================ */
+  const Payments = {
+
+    charge({ amount, email, name, givingType, onSuccess, onClose }) {
+      if (!CH_CONFIG.FEATURES.LIVE_PAYMENTS) {
+        setTimeout(() => {
+          App.showToast('[TEST] Payment simulated successfully!')
+          if (onSuccess) onSuccess({ reference: `CH-TEST-${Date.now()}` })
+        }, 1200)
+        return
+      }
+      if (typeof PaystackPop === 'undefined') {
+        App.showToast('Paystack not loaded. Check your connection.')
+        return
+      }
+      const handler = PaystackPop.setup({
+        key:      CH_CONFIG.PAYSTACK_PUBLIC_KEY,
+        email,
+        amount:   Math.round(amount * 100),
+        currency: 'GHS',
+        ref:      `CH-${Date.now()}-${Math.floor(Math.random() * 9999)}`,
+        metadata: {
+          custom_fields: [
+            { display_name:'Donor Name',  variable_name:'donor_name',  value: name },
+            { display_name:'Giving Type', variable_name:'giving_type', value: givingType },
+            { display_name:'Church',      variable_name:'church',      value: CH_CONFIG.CHURCH_NAME },
+          ]
+        },
+        callback: async (response) => {
+          App.showToast('Payment confirmed! Recording your gift…')
+          await Transactions.create({
+            member:    name,
+            type:      givingType,
+            amount:    amount,
+            method:    'Paystack Online',
+            reference: response.reference,
+          })
+          if (onSuccess) onSuccess(response)
+        },
+        onClose: () => {
+          App.showToast('Payment cancelled.')
+          if (onClose) onClose()
+        },
+      })
+      handler.openIframe()
+    },
+  }
+
+  /* ============================================================
+     NOTIFICATIONS — Brevo Email & SMS
+     ============================================================ */
+  const Notifications = {
+
+    async sendEmail(to, subject, htmlBody) {
+      if (!CH_CONFIG.FEATURES.LIVE_EMAIL) {
+        console.log(`[ChristHub] EMAIL (test)\nTo: ${to}\nSubject: ${subject}`)
+        return
+      }
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method:  'POST',
+        headers: { 'api-key': CH_CONFIG.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender:      { name: CH_CONFIG.BREVO_SENDER_NAME, email: CH_CONFIG.BREVO_SENDER_EMAIL },
+          to:          [{ email: to }],
+          subject,
+          htmlContent: htmlBody,
+        })
+      })
+      if (!res.ok) throw new Error(`Brevo error: ${await res.text()}`)
+      return res.json()
+    },
+
+    async sendSMS(toPhone, message) {
+      if (!CH_CONFIG.FEATURES.LIVE_SMS) {
+        console.log(`[ChristHub] SMS (test)\nTo: ${toPhone}\nMessage: ${message}`)
+        return
+      }
+      const phone = toPhone.replace(/\s/g, '').replace(/^0/, '+233')
+      const res   = await fetch('https://api.brevo.com/v3/transactionalSMS/sms', {
+        method:  'POST',
+        headers: { 'api-key': CH_CONFIG.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender:    CH_CONFIG.BREVO_SMS_SENDER,
+          recipient: phone,
+          content:   message,
+          type:      'transactional',
+        })
+      })
+      if (!res.ok) throw new Error(`Brevo SMS error: ${await res.text()}`)
+      return res.json()
+    },
+
+    async broadcast(opts) {
+      if (!CH_CONFIG.MAKE_WEBHOOKS.BROADCAST) {
+        App.showToast('Broadcast webhook not set in config.js')
+        return
+      }
+      const res = await fetch(CH_CONFIG.MAKE_WEBHOOKS.BROADCAST, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...opts,
+          churchName: CH_CONFIG.CHURCH_NAME,
+          sentAt:     new Date().toISOString(),
+        })
+      })
+      if (!res.ok) throw new Error(`Make webhook error: ${res.status}`)
+      App.showToast(`Broadcast sent!`)
+    },
+
+    sendWelcomeWebhook(member) {
+      if (!CH_CONFIG.MAKE_WEBHOOKS.WELCOME_EMAIL) return
+      fetch(CH_CONFIG.MAKE_WEBHOOKS.WELCOME_EMAIL, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name:       member.name,
+          email:      member.email,
+          phone:      member.phone      || '',
+          dept:       member.dept       || '',
+          churchName: CH_CONFIG.CHURCH_NAME,
+        })
+      }).catch(e => console.warn('Welcome webhook failed:', e))
+    },
+  }
+
+  /* ── PUBLIC API ───────────────────────────────────────── */
+  return { Users, Members, Transactions, Events, Attendance, Bible, Payments, Notifications }
+
+})()
+
+/* ============================================================
+   ChristHub — Main Application Module (App)
+   Manages: Navigation, Hymnal, Creeds, Bible, UI state
    ============================================================ */
 
 const App = (() => {
 
-  /* ── STATE ── */
-  let currentUser    = null;
-  let currentRole    = 'admin';
-  let currentBook    = 'Genesis';
-  let currentChapter = 1;
-  let members        = [];
-  let transactions   = [];
+  let currentUser = null;
+  let toastTimeout = null;
 
-  /* ── INIT ── */
-  async function init(user) {
+  // ── INITIALIZATION ──
+  function init(user) {
     currentUser = user;
-    currentRole = user.role;
+    showMainNav();
+  }
 
-    document.getElementById('appShell').classList.add('active');
-    document.getElementById('sidebarAvatarText').textContent = user.avatar || initials(user.name);
-    document.getElementById('sidebarUserName').textContent   = user.name;
-    document.getElementById('sidebarUserEmail').textContent  = user.email;
-
-    const role = currentRole;
-    document.getElementById('adminNav').style.display        = role === 'admin'  ? 'block' : 'none';
-    document.getElementById('memberNav').style.display       = role === 'member' ? 'block' : 'none';
-    document.getElementById('sidebarRoleLabel').textContent  = role === 'admin'  ? 'Admin Portal' : 'Member Portal';
-    document.getElementById('topbarActionBtn').textContent   = role === 'admin'  ? '+ Add Member' : 'Give Now';
-
-    buildBottomNav(role);
+  // ── NAVIGATION ──
+  function showMainNav() {
+    const navEls = document.querySelectorAll('.page');
+    navEls.forEach(el => el.classList.remove('active'));
+    const homePage = document.getElementById('homePage');
+    if (homePage) homePage.classList.add('active');
     updateBottomNavVisibility();
-
-    /* Navigate to home page first so user sees something immediately */
-    const home = role === 'admin' ? 'dashboard' : 'mdashboard';
-    navigateTo(home);
-
-    /* Pre-render static content that doesn't need the API */
-    Hymnal.render('all');
-    Creeds.show('apostles');
-    Bible.load('Genesis', 1);
-
-    /* Load live data from Airtable in the background */
-    if (role === 'admin') {
-      loadAdminData();
-    }
   }
 
-  /* Load all admin data from Airtable */
-  async function loadAdminData() {
-    try {
-      /* Members */
-      showToast('Loading member data…');
-      const liveMembers = await API.Members.getAll();
-      if (liveMembers && liveMembers.length > 0) {
-        members = liveMembers;
-        Members.render(members);
-        showToast('');
-      }
-    } catch (e) {
-      console.warn('Could not load members from Airtable — using demo data.');
-      members = CH_DATA.members.map(m => ({...m}));
-      Members.render(members);
-    }
-
-    try {
-      /* Transactions */
-      const liveTx = await API.Transactions.getAll();
-      if (liveTx && liveTx.length > 0) {
-        transactions = liveTx;
-        Finance.render(transactions);
-      }
-    } catch (e) {
-      console.warn('Could not load transactions from Airtable — using demo data.');
-      transactions = CH_DATA.transactions.map(t => ({...t}));
-      Finance.render(transactions);
-    }
-
-    try {
-      /* Events */
-      const liveEvents = await API.Events.getAll();
-      if (liveEvents && liveEvents.length > 0) {
-        /* Merge into Events module */
-        if (typeof Events !== 'undefined') Events.loadFromAPI(liveEvents);
-      }
-    } catch (e) {
-      console.warn('Could not load events from Airtable — using demo data.');
-    }
-  }
-
-  /* ── NAVIGATION ── */
-  function navigateTo(pageId, sidebarEl) {
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    const pg = document.getElementById(pageId);
-    if (pg) pg.classList.add('active');
-
-    const titles = {
-      dashboard:'Dashboard', members:'Members', attendance:'Attendance',
-      departments:'Departments', events:'Events', finance:'Tithes & Offerings',
-      reports:'Reports', broadcast:'Broadcast', mdashboard:'Home', bible:'Bible',
-      hymnal:'Hymnal', creeds:'Creeds & Confessions', mevents:'Events',
-      giving:'Give Online', prayer:'Prayer Requests', profile:'My Profile',
-    };
-    document.getElementById('topbarTitle').textContent = titles[pageId] || pageId;
-
-    if (sidebarEl) {
-      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-      sidebarEl.classList.add('active');
-    }
-    document.querySelectorAll('.bnav-item').forEach(b => {
-      b.classList.toggle('active', b.dataset.page === pageId);
-    });
-
-    closeSidebar();
-    window.scrollTo(0, 0);
-  }
-
-  /* ── SIDEBAR ── */
-  function toggleSidebar() {
-    document.getElementById('appSidebar').classList.toggle('open');
-    document.getElementById('sidebarOverlay').classList.toggle('open');
-  }
-  function closeSidebar() {
-    document.getElementById('appSidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('open');
-  }
-
-  /* ── BOTTOM NAV ── */
-  function buildBottomNav(role) {
-    const adminItems = [
-      {icon:'⊞',label:'Dashboard',page:'dashboard'},
-      {icon:'👥',label:'Members',  page:'members'},
-      {icon:'💰',label:'Finance',  page:'finance'},
-      {icon:'📅',label:'Events',   page:'events'},
-      {icon:'✉', label:'Broadcast',page:'broadcast'},
-    ];
-    const memberItems = [
-      {icon:'⊞',label:'Home',   page:'mdashboard'},
-      {icon:'📖',label:'Bible',  page:'bible'},
-      {icon:'🎵',label:'Hymnal', page:'hymnal'},
-      {icon:'💸',label:'Give',   page:'giving'},
-      {icon:'👤',label:'Profile',page:'profile'},
-    ];
-    const items = role === 'admin' ? adminItems : memberItems;
-    document.getElementById('bottomNavInner').innerHTML = items.map(i =>
-      `<button class="bnav-item" data-page="${i.page}" onclick="App.navigateTo('${i.page}')">
-        <span class="b-icon">${i.icon}</span>
-        <span class="b-label">${i.label}</span>
-      </button>`
-    ).join('');
+  function navTo(pageId) {
+    const navEls = document.querySelectorAll('.page');
+    navEls.forEach(el => el.classList.remove('active'));
+    const page = document.getElementById(pageId);
+    if (page) page.classList.add('active');
+    updateBottomNavVisibility();
   }
 
   function updateBottomNavVisibility() {
-    const bn = document.getElementById('bottomNav');
-    bn.style.display = window.innerWidth <= 640 ? 'block' : 'none';
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    const adminTabs = document.querySelectorAll('[data-role="admin"]');
+    adminTabs.forEach(tab => {
+      tab.style.display = isAdmin ? 'block' : 'none';
+    });
   }
 
-  function topbarAction() {
-    if (currentRole === 'admin') Members.openAddForm();
-    else navigateTo('giving');
-  }
-
-  /* ── MEMBERS MODULE ── */
-  const Members = {
-    render(list) {
-      const tbody = document.getElementById('membersBody');
-      if (!tbody) return;
-      if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-light);">No members found. Add your first member above.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = list.map(m => `
-        <tr>
-          <td>
-            <div style="display:flex;align-items:center;gap:8px;">
-              ${m.photoUrl
-                ? `<img src="${m.photoUrl}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;" onerror="this.outerHTML='<div style=width:28px;height:28px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--gold);font-weight:600;>${initials(m.name)}</div>'">`
-                : `<div style="width:28px;height:28px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--gold);font-weight:600;">${initials(m.name)}</div>`}
-              <strong>${m.name}</strong>
-            </div>
-          </td>
-          <td>${m.phone}</td>
-          <td>${m.dept}</td>
-          <td>${m.joined}</td>
-          <td><span class="badge ${m.status}">${cap(m.status)}</span></td>
-          <td>
-            <button class="btn btn-outline btn-sm" onclick="App.Members.viewMember('${m.id}')">View</button>
-          </td>
-        </tr>`).join('');
-    },
-
-    filter(q) {
-      const filtered = members.filter(m =>
-        m.name.toLowerCase().includes(q.toLowerCase()) ||
-        m.dept.toLowerCase().includes(q.toLowerCase()) ||
-        m.phone.includes(q) ||
-        (m.email && m.email.toLowerCase().includes(q.toLowerCase()))
-      );
-      this.render(filtered);
-    },
-
-    openAddForm() {
-      const f = document.getElementById('addMemberForm');
-      if (!f) return;
-      const visible = f.style.display === 'block';
-      f.style.display = visible ? 'none' : 'block';
-      if (!visible) f.scrollIntoView({behavior:'smooth', block:'start'});
-    },
-
-    async add() {
-      const first  = document.getElementById('mFirst').value.trim();
-      const last   = document.getElementById('mLast').value.trim();
-      const phone  = document.getElementById('mPhone').value.trim();
-      const email  = document.getElementById('mEmail').value.trim();
-      const dept   = document.getElementById('mDept').value;
-      const status = document.getElementById('mStatus').value.toLowerCase();
-
-      if (!first || !last) { showToast('Please enter the member\'s full name.'); return; }
-
-      const memberData = { name:`${first} ${last}`, phone, email, dept, status };
-
-      /* Save to Airtable if connected, else save locally */
-      try {
-        const saved = await API.Members.create(memberData);
-        /* Add to local array with Airtable ID */
-        members.unshift({
-          id: saved.id, ...memberData,
-          joined: new Date().toLocaleDateString('en-GB',{month:'short',year:'numeric'}),
-          photoUrl: null,
-        });
-      } catch (e) {
-        /* Airtable not connected yet — save locally */
-        members.unshift({
-          id: `local-${Date.now()}`, ...memberData,
-          joined: 'Just now', photoUrl: null,
-        });
-        showToast(`${first} ${last} added (offline mode).`);
-      }
-
-      this.render(members);
-      document.getElementById('addMemberForm').style.display = 'none';
-      ['mFirst','mLast','mPhone','mEmail'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-    },
-
-    viewMember(id) {
-      const m = members.find(x => String(x.id) === String(id));
-      if (!m) return;
-      alert(`Member Profile\n\nName:       ${m.name}\nPhone:      ${m.phone}\nEmail:      ${m.email || '—'}\nDepartment: ${m.dept}\nJoined:     ${m.joined}\nStatus:     ${cap(m.status)}`);
-    },
-  };
-
-  /* ── FINANCE MODULE ── */
-  const Finance = {
-    render(list) {
-      const tbody = document.getElementById('financeBody');
-      if (!tbody) return;
-      if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-light);">No transactions yet.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = list.map(t => `
-        <tr>
-          <td>${t.member}</td>
-          <td>${t.date}</td>
-          <td>${t.type}</td>
-          <td><strong>${t.amount}</strong></td>
-          <td>${t.method || '—'}</td>
-          <td><span class="badge ${t.status}">${cap(t.status)}</span></td>
-        </tr>`).join('');
-    },
-
-    async recordOffering() {
-      const amt    = document.getElementById('offerAmount').value;
-      const type   = document.getElementById('offerType').value;
-      const method = document.getElementById('offerMethod').value;
-
-      if (!amt || isNaN(amt) || Number(amt) <= 0) {
-        showToast('Please enter a valid amount.');
-        return;
-      }
-
-      const tx = {
-        member: 'Walk-in',
-        type,
-        amount: Number(amt),
-        method,
-        reference: `CH-${Date.now()}`,
-      };
-
-      try {
-        await API.Transactions.create(tx);
-        transactions.unshift({
-          ...tx,
-          date:   new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}),
-          amount: `GHS ${Number(amt).toFixed(2)}`,
-          status: 'paid',
-        });
-      } catch (e) {
-        transactions.unshift({
-          ...tx,
-          date:   'Today',
-          amount: `GHS ${Number(amt).toFixed(2)}`,
-          status: 'paid',
-        });
-        showToast('Offering recorded (offline mode).');
-      }
-
-      this.render(transactions);
-      Modal.close('givingModal');
-    },
-  };
-
-  /* ── BIBLE MODULE ── */
-  const Bible = {
-    async load(book, chapter, el) {
-      currentBook    = book;
-      currentChapter = chapter;
-
-      if (el) {
-        document.querySelectorAll('.book-item').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
-      }
-
-      const titleEl = document.getElementById('chapterTitle');
-      if (titleEl) titleEl.textContent = `${book} ${chapter}`;
-
-      /* Populate chapter dropdown */
-      const sel = document.getElementById('bibleChapter');
-      if (sel) {
-        sel.innerHTML = '';
-        for (let i = 1; i <= 50; i++) {
-          const o = document.createElement('option');
-          o.value = i; o.textContent = `Chapter ${i}`;
-          if (i === chapter) o.selected = true;
-          sel.appendChild(o);
-        }
-      }
-
-      /* Try live API first, fall back to local data */
-      const translation = document.getElementById('bibleTranslation')?.value || 'KJV';
-      let verses = null;
-
-      const container = document.getElementById('versesContainer');
-      if (container) container.innerHTML = '<div style="padding:1rem;color:var(--text-light);font-size:13px;">Loading…</div>';
-
-      try {
-        verses = await API.Bible.getChapter(book, chapter, translation);
-      } catch (e) {
-        verses = null;
-      }
-
-      /* Fall back to local demo data */
-      if (!verses || verses.length === 0) {
-        const local = CH_DATA.biblePassages;
-        verses = local[book]?.[chapter] || [
-          'This passage is loading from the Bible API.',
-          'Ensure your API.Bible key is set in config.js.',
-          'All 66 books are available once connected.',
-        ];
-      }
-
-      if (container) {
-        container.innerHTML = verses.map((v, i) =>
-          `<div class="verse" onclick="this.classList.toggle('highlighted')">
-            <span class="v-num">${i + 1}</span>
-            <span class="v-text">${v}</span>
-          </div>`
-        ).join('');
-      }
-    },
-
-    reload() {
-      const chapter = parseInt(document.getElementById('bibleChapter').value) || 1;
-      this.load(currentBook, chapter, null);
-    },
-
-    async search(q) {
-      const resultsEl = document.getElementById('bibleSearchResults');
-      const clearBtn  = document.getElementById('bibleSearchClear');
-      if (!resultsEl) return;
-
-      if (!q || q.trim().length < 2) {
-        resultsEl.style.display = 'none';
-        if (clearBtn) clearBtn.style.display = 'none';
-        return;
-      }
-      if (clearBtn) clearBtn.style.display = 'inline-flex';
-      resultsEl.style.display = 'block';
-      resultsEl.innerHTML = '<div style="padding:1rem;font-size:13px;color:var(--text-light);">Searching…</div>';
-
-      /* Try live Bible search */
-      const translation = document.getElementById('bibleTranslation')?.value || 'KJV';
-      let results = [];
-
-      try {
-        results = await API.Bible.search(q, translation);
-      } catch (e) {
-        results = [];
-      }
-
-      /* Fall back to local search */
-      if (results.length === 0) {
-        const ql = q.toLowerCase();
-        Object.entries(CH_DATA.biblePassages).forEach(([book, chapters]) => {
-          Object.entries(chapters).forEach(([chap, verses]) => {
-            verses.forEach((v, i) => {
-              if (v.toLowerCase().includes(ql)) {
-                results.push({ bookName: book, chapter: parseInt(chap), verse: i+1, text: v, reference: `${book} ${chap}:${i+1}` });
-              }
-            });
-          });
-        });
-      }
-
-      if (results.length === 0) {
-        resultsEl.innerHTML = `<div style="padding:1rem;font-size:13px;color:var(--text-light);text-align:center;">No results found for "${q}".</div>`;
-        return;
-      }
-
-      resultsEl.innerHTML =
-        `<div style="padding:8px 14px;font-size:11px;color:var(--text-light);border-bottom:1px solid var(--border);">${results.length} result${results.length>1?'s':''} for "${q}"</div>` +
-        results.map(r => {
-          const hl = (r.text||'').replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'),
-            '<mark style="background:var(--gold-light);border-radius:2px;padding:0 2px;">$1</mark>');
-          return `<div style="padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;" onmouseover="this.style.background='var(--cream)'" onmouseout="this.style.background=''" onclick="App.Bible.load('${r.bookName}',${r.chapter},null);document.getElementById('bibleSearchResults').style.display='none';document.getElementById('bibleSearchInput').value='';">
-            <div style="font-size:11px;color:var(--gold-dark);font-weight:600;margin-bottom:3px;">${r.reference || r.bookName+' '+r.chapter+':'+r.verse}</div>
-            <div style="font-size:13px;color:var(--text-mid);line-height:1.5;">${hl}</div>
-          </div>`;
-        }).join('');
-    },
-
-    clearSearch() {
-      const inp = document.getElementById('bibleSearchInput');
-      const res = document.getElementById('bibleSearchResults');
-      const btn = document.getElementById('bibleSearchClear');
-      if (inp) inp.value = '';
-      if (res) res.style.display = 'none';
-      if (btn) btn.style.display = 'none';
-    },
-
-    toggleNotes() {
-      const p = document.getElementById('notePanel');
-      if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
-    },
-
-    saveNote() { showToast('Note saved!'); },
-  };
-
-  /* ── HYMNAL MODULE ── */
+  // ── HYMNAL ──
   const Hymnal = {
-    _currentCat: 'all',
+    currentFilter: 'all',
+    allHymns: CH_DATA.hymns || [],
 
-    render(filter) {
-      this._currentCat = filter;
-      const grid = document.getElementById('hymnGrid');
-      if (!grid) return;
-      const q = document.getElementById('hymnSearchInput')?.value || '';
-      this._renderFiltered(filter, q);
+    render(filter = 'all') {
+      this.currentFilter = filter;
+      const hymnList = document.getElementById('hymnList');
+      if (!hymnList) return;
+
+      const filtered = filter === 'all' 
+        ? this.allHymns 
+        : this.allHymns.filter(h => h.cat === filter);
+
+      hymnList.innerHTML = filtered.map(h => `
+        <div class="hymn-card" onclick="App.Hymnal.show(${h.num})">
+          <div class="hymn-num">${h.num}</div>
+          <div class="hymn-info">
+            <div class="hymn-title">${h.title}</div>
+            <div class="hymn-cat">${h.cat}</div>
+          </div>
+        </div>
+      `).join('');
     },
 
-    search(q) {
-      this._renderFiltered(this._currentCat, q);
+    filter(cat, btnEl) {
+      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      this.render(cat);
     },
 
-    filter(cat, el) {
-      this._currentCat = cat;
-      document.querySelectorAll('#hymnal .tab').forEach(t => t.classList.remove('active'));
-      if (el) el.classList.add('active');
-      const q = document.getElementById('hymnSearchInput')?.value || '';
-      this._renderFiltered(cat, q);
+    search(query) {
+      const hymnList = document.getElementById('hymnList');
+      if (!hymnList) return;
+
+      const q = query.toLowerCase();
+      const results = this.allHymns.filter(h => 
+        h.title.toLowerCase().includes(q) || 
+        h.num.toString().includes(q)
+      );
+
+      hymnList.innerHTML = results.map(h => `
+        <div class="hymn-card" onclick="App.Hymnal.show(${h.num})">
+          <div class="hymn-num">${h.num}</div>
+          <div class="hymn-info">
+            <div class="hymn-title">${h.title}</div>
+            <div class="hymn-cat">${h.cat}</div>
+          </div>
+        </div>
+      `).join('');
     },
 
-    _renderFiltered(cat, q) {
-      const grid = document.getElementById('hymnGrid');
-      if (!grid) return;
-      let list = cat === 'all' ? CH_DATA.hymns : CH_DATA.hymns.filter(h => h.cat === cat);
-      if (q && q.trim()) {
-        const ql = q.toLowerCase();
-        list = list.filter(h =>
-          h.title.toLowerCase().includes(ql) ||
-          String(h.num).includes(ql) ||
-          h.cat.toLowerCase().includes(ql) ||
-          Object.values(h.lyrics).some(v => v.toLowerCase().includes(ql))
-        );
+    show(hymnNum) {
+      const hymn = this.allHymns.find(h => h.num === hymnNum);
+      if (!hymn) return;
+
+      const panel = document.getElementById('hymnPanel');
+      if (!panel) return;
+
+      panel.innerHTML = `
+        <div class="hymn-detail">
+          <button class="close-btn" onclick="App.Hymnal.close()">✕</button>
+          <h2>${hymn.title}</h2>
+          <div class="hymn-lyrics">
+            ${Object.values(hymn.lyrics).map(verse => 
+              `<div class="verse">${verse.replace(/\n/g, '<br>')}</div>`
+            ).join('')}
+          </div>
+        </div>
+      `;
+      panel.style.display = 'block';
+    },
+
+    close() {
+      const panel = document.getElementById('hymnPanel');
+      if (panel) panel.style.display = 'none';
+    }
+  };
+
+  // ── CREEDS ──
+  const Creeds = {
+    show(creedKey) {
+      const creed = CH_DATA.creeds[creedKey];
+      if (!creed) return;
+
+      const panel = document.getElementById('creeds-content') || document.getElementById('creede-display');
+      if (!panel) return;
+
+      panel.innerHTML = `
+        <div class="creed-detail">
+          <h2>${creed.title}</h2>
+          <p class="creed-subtitle">${creed.subtitle}</p>
+          <div class="creed-text">${creed.text}</div>
+        </div>
+      `;
+    }
+  };
+
+  // ── BIBLE ──
+  const Bible = {
+    currentBook: 'Genesis',
+    currentChapter: 1,
+
+    async load(bookName, chapterNum, translation = 'KJV') {
+      this.currentBook = bookName;
+      this.currentChapter = chapterNum;
+
+      const display = document.getElementById('bibleVerses');
+      if (!display) return;
+
+      display.innerHTML = '<p>Loading...</p>';
+
+      try {
+        let verses = null;
+
+        // Try live API first if enabled
+        if (typeof API !== 'undefined' && API.Bible) {
+          verses = await API.Bible.getChapter(bookName, chapterNum, translation);
+        }
+
+        // Fall back to local data
+        if (!verses || verses.length === 0) {
+          const localData = CH_DATA.biblePassages[bookName];
+          if (localData && localData[chapterNum]) {
+            verses = localData[chapterNum];
+          }
+        }
+
+        if (!verses || verses.length === 0) {
+          display.innerHTML = '<p>Passage not found</p>';
+          return;
+        }
+
+        display.innerHTML = verses
+          .map((verse, idx) => `<p class="verse"><span class="verse-num">${idx + 1}</span> ${verse}</p>`)
+          .join('');
+      } catch (err) {
+        console.warn('Bible load error:', err);
+        display.innerHTML = '<p>Error loading passage</p>';
       }
-      if (list.length === 0) {
-        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-light);font-size:13px;">No hymns found${q ? ' for "'+q+'"' : ''}.</div>`;
+    },
+
+    search(query, translation = 'KJV') {
+      if (typeof API === 'undefined' || !API.Bible) {
+        App.showToast('Bible search requires internet connection');
         return;
       }
-      grid.innerHTML = list.map(h => {
-        const lyricsHtml = Object.entries(h.lyrics).map(([k, v]) => {
-          const label = k==='chorus'?'Chorus':k==='v1'?'Verse 1':k==='v2'?'Verse 2':'Verse';
-          return `<div class="verse-label">${label}</div><p>${v.replace(/\n/g,'<br>')}</p>`;
-        }).join('');
-        return `<div class="hymn-card" onclick="this.classList.toggle('open')">
-          <div class="h-num">No. ${h.num}</div>
-          <div class="h-title">${h.title}</div>
-          <div class="h-cat">${cap(h.cat)}</div>
-          <div class="hymn-lyrics">${lyricsHtml}</div>
-        </div>`;
-      }).join('');
-    },
-  };
-
-  /* ── CREEDS MODULE ── */
-  const Creeds = {
-    show(key, el) {
-      if (el) {
-        document.querySelectorAll('#creeds .tab').forEach(t => t.classList.remove('active'));
-        el.classList.add('active');
-      }
-      const c = CH_DATA.creeds[key];
-      if (!c) return;
-      const container = document.getElementById('creedContent');
-      if (container) {
-        container.innerHTML = `<div class="creed-card">
-          <h2>${c.title}</h2>
-          <div class="c-sub">${c.subtitle}</div>
-          <div class="creed-text">${c.text}</div>
-        </div>`;
-      }
-    },
-  };
-
-  /* ── MODAL ── */
-  const Modal = {
-    open(id)  { const el = document.getElementById(id); if (el) el.classList.add('open'); },
-    close(id) { const el = document.getElementById(id); if (el) el.classList.remove('open'); },
-  };
-
-  /* ── RSVP ── */
-  function rsvp(btn) {
-    btn.textContent = '✓ Going';
-    btn.className   = 'btn btn-gold event-rsvp btn-sm';
-    btn.disabled    = true;
-  }
-
-  /* ── TOAST NOTIFICATION ── */
-  function showToast(msg) {
-    if (!msg) return;
-    let toast = document.getElementById('appToast');
-    if (!toast) {
-      toast = document.createElement('div');
-      toast.id = 'appToast';
-      toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--navy);color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;z-index:9999;opacity:0;transition:opacity 0.2s,transform 0.2s;white-space:nowrap;pointer-events:none;';
-      document.body.appendChild(toast);
+      // Implementation for search would go here
     }
-    toast.textContent = msg;
-    toast.style.opacity = '1';
-    toast.style.transform = 'translateX(-50%) translateY(0)';
-    clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(-50%) translateY(10px)';
-    }, 2800);
-  }
-
-  /* ── UTILS ── */
-  function cap(str)     { return str ? str.charAt(0).toUpperCase() + str.slice(1) : ''; }
-  function initials(n)  { const w = (n||'').split(' '); return (w[0][0]+(w[1]?w[1][0]:w[0][1]||'')).toUpperCase(); }
-  function getCurrentUser() { return currentUser; }
-
-  window.addEventListener('resize', updateBottomNavVisibility);
-
-  /* ── PUBLIC ── */
-  return {
-    init, navigateTo, toggleSidebar, closeSidebar, topbarAction,
-    updateBottomNavVisibility, Members, Finance, Bible, Hymnal,
-    Creeds, Modal, rsvp, showToast, getCurrentUser,
   };
 
-})();
+  // ── TOAST NOTIFICATIONS ──
+  function showToast(message, duration = 3000) {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    toast.style.cssText = `
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: #333;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 4px;
+      z-index: 9999;
+      animation: slideIn 0.3s ease-out;
+    `;
+    document.body.appendChild(toast);
+
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toast.style.animation = 'slideOut 0.3s ease-out';
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  }
+
+  // ── PUBLIC API ──
+  return {
+    init,
+    navTo,
+    updateBottomNavVisibility,
+    Hymnal,
+    Creeds,
+    Bible,
+    showToast,
+  }
+
+})()
